@@ -1,13 +1,16 @@
 /* Base de los documentos (flyer y catálogo). Las plantillas son neutras y funcionales:
    la fase de diseño las rediseña sobre este mismo CSS. Las variables --color-* y --fuente-*
-   las define el tema del usuario (Ajustes). */
+   las define el tema del usuario (Ajustes).
+   Ningún texto lleva un color fijo: sobre un color del tema se usa --color-sobre-<color>, y los
+   acentos escritos sobre el fondo de página (terciario) usan --color-primario-texto y
+   --color-secundario-texto, que el tema ajusta para que se lean. Los valores de respaldo de var()
+   son los del tema por defecto. */
 
 * { box-sizing: border-box; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 
 html, body { margin: 0; padding: 0; }
 body {
   font-family: var(--fuente-texto, sans-serif);
-  color: #1b1b1f;
   background: #d9dbe0;
   -webkit-font-smoothing: antialiased;
 }
@@ -17,6 +20,7 @@ body {
   position: relative;
   overflow: hidden;
   background: var(--color-terciario, #f4efe6);
+  color: var(--color-sobre-terciario, #1b1b1f);
   break-after: page;
   page-break-after: always;
 }
@@ -59,16 +63,16 @@ a { color: inherit; }
 .cabecera { display: flex; flex-direction: column; gap: 10px; }
 .etiquetas { display: flex; flex-wrap: wrap; gap: 8px; }
 .etiqueta {
-  background: var(--color-secundario, #e07a3f); color: #fff;
+  background: var(--color-secundario, #e07a3f); color: var(--color-sobre-secundario, #1b1b1f);
   font-weight: 700; font-size: 20px; letter-spacing: .04em; text-transform: uppercase;
   padding: 6px 14px; border-radius: 999px;
 }
-.etiqueta.estado { background: var(--color-primario, #1f3a5f); }
-.casa .titulo { color: var(--color-primario, #1f3a5f); }
-.ubicacion { font-size: 24px; display: flex; flex-direction: column; gap: 4px; opacity: .85; }
+.etiqueta.estado { background: var(--color-primario, #1f3a5f); color: var(--color-sobre-primario, #fff); }
+.casa .titulo { color: var(--color-primario-texto, #1f3a5f); }
+.ubicacion { font-size: 24px; display: flex; flex-direction: column; gap: 4px; }
 .ubicacion .coordenadas { font-size: 20px; }
-.ubicacion a { color: var(--color-secundario, #e07a3f); font-weight: 700; text-decoration: none; }
-.precio { font-family: var(--fuente-titulos, serif); font-weight: 700; color: var(--color-secundario, #e07a3f); }
+.ubicacion a { color: var(--color-secundario-texto, #dc6927); font-weight: 700; text-decoration: none; }
+.precio { font-family: var(--fuente-titulos, serif); font-weight: 700; color: var(--color-secundario-texto, #dc6927); }
 .descripcion {
   font-size: 26px; line-height: 1.45;
   display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden;
@@ -76,24 +80,29 @@ a { color: inherit; }
 }
 .datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px 24px; }
 .dato { display: flex; flex-direction: column; }
-.dato .valor { font-weight: 700; font-size: 32px; color: var(--color-primario, #1f3a5f); }
-.dato .etiqueta-dato { font-size: 18px; text-transform: uppercase; letter-spacing: .06em; opacity: .7; }
+.dato .valor { font-weight: 700; font-size: 32px; color: var(--color-primario-texto, #1f3a5f); }
+/* se distingue del valor por tamaño y peso; sin opacidad, que bajaría el contraste de 4.5:1 */
+.dato .etiqueta-dato { font-size: 18px; font-weight: 400; text-transform: uppercase; letter-spacing: .06em; }
 .badges { display: flex; flex-wrap: wrap; gap: 10px; }
 .badge {
   font-size: 20px; padding: 7px 16px; border-radius: 999px; font-weight: 600;
-  border: 2px solid var(--color-primario, #1f3a5f); color: var(--color-primario, #1f3a5f); background: rgba(255, 255, 255, .6);
+  border: 2px solid transparent;
 }
-.badge.primario { background: var(--color-primario, #1f3a5f); color: #fff; }
-.badge.terciario { border-color: rgba(0, 0, 0, .25); color: inherit; }
-.badge.mas { border-style: dashed; }
+.badge.primario { background: var(--color-primario, #1f3a5f); color: var(--color-sobre-primario, #fff); }
+.badge.secundario { background: var(--color-secundario, #e07a3f); color: var(--color-sobre-secundario, #1b1b1f); }
+.badge.terciario {
+  background: var(--color-terciario, #f4efe6); color: var(--color-sobre-terciario, #1b1b1f);
+  border-color: var(--color-primario-texto, #1f3a5f);
+}
+.badge.mas { background: transparent; color: var(--color-sobre-terciario, #1b1b1f); border: 2px dashed var(--color-sobre-terciario, #1b1b1f); }
 
 .contacto {
   margin-top: auto;
   display: flex; flex-wrap: wrap; gap: 6px 28px;
-  padding-top: 16px; border-top: 3px solid var(--color-secundario, #e07a3f);
+  padding-top: 16px; border-top: 3px solid var(--color-secundario-texto, #dc6927);
   font-size: 22px;
 }
-.contacto .nombre { font-weight: 700; color: var(--color-primario, #1f3a5f); }
+.contacto .nombre { font-weight: 700; color: var(--color-primario-texto, #1f3a5f); }
 
 /* ---------- Portada del catálogo ---------- */
 .portada { display: grid; }
@@ -101,8 +110,8 @@ a { color: inherit; }
 .portada .foto img, .portada .foto .foto-neutra { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .portada .foto .foto-neutra { background: linear-gradient(135deg, var(--color-primario, #1f3a5f), var(--color-secundario, #e07a3f)); }
 .portada .contenido { display: flex; flex-direction: column; gap: 24px; min-height: 0; overflow: hidden; }
-.portada .titulo { color: var(--color-primario, #1f3a5f); }
-.portada .cantidad { font-size: 26px; text-transform: uppercase; letter-spacing: .08em; color: var(--color-secundario, #e07a3f); font-weight: 700; }
+.portada .titulo { color: var(--color-primario-texto, #1f3a5f); }
+.portada .cantidad { font-size: 26px; text-transform: uppercase; letter-spacing: .08em; color: var(--color-secundario-texto, #dc6927); font-weight: 700; }
 
 /* ---------- Formato: Instagram 4:5 (1080x1350) ---------- */
 .formato-instagram-4x5 .casa { grid-template-rows: 46% 1fr; }
@@ -137,7 +146,8 @@ a { color: inherit; }
 .formato-movil-9x16 .portada .titulo { font-size: 88px; }
 .formato-movil-9x16 .portada .descripcion { font-size: 32px; }
 
-/* ---------- Barra "Guardar como PDF" (solo en pantalla, solo en el HTML exportado) ---------- */
+/* ---------- Barra "Guardar como PDF" (solo en pantalla, solo en el HTML exportado) ----------
+   No depende del tema: texto blanco sobre un fondo oscuro fijo. Su botón sí va sobre el secundario. */
 .barra-pdf {
   position: fixed; top: 0; left: 0; right: 0; z-index: 10;
   display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
@@ -145,6 +155,5 @@ a { color: inherit; }
 }
 .barra-pdf button {
   font: inherit; font-weight: 700; padding: 8px 18px; border: 0; border-radius: 6px;
-  background: var(--color-secundario, #e07a3f); color: #fff; cursor: pointer;
+  background: var(--color-secundario, #e07a3f); color: var(--color-sobre-secundario, #1b1b1f); cursor: pointer;
 }
-.barra-pdf .ayuda { opacity: .85; }

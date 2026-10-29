@@ -3,6 +3,12 @@
   const SAMPLE = 'Casa amplia con jardín — Peña, ñandú, acción';
   const WEIGHTS = [100, 200, 300, 400, 500, 600, 700, 800, 900];
   const registered = new Set();
+  const ROLES = [['colorPrimario', 'primario'], ['colorSecundario', 'secundario'], ['colorTerciario', 'terciario']];
+  const ACCENTS = ROLES.slice(0, 2); // los que se escriben como texto grande sobre el terciario
+
+  function isHex(value) {
+    return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value);
+  }
 
   // Registra cada variante con la API FontFace para verla al instante, sin recargar.
   function registerFont(family, v) {
@@ -73,12 +79,45 @@
         return { fontFamily: "'wc-lib " + family + "', sans-serif", fontWeight: weight || 400 };
       },
 
+      // Variables del tema calculadas desde el formulario, sin guardar, para que la vista previa cambie al
+      // instante. Un color a medio escribir no se aplica: se queda el guardado (tema.css).
+      previewVars() {
+        const t = this.form.tema;
+        const vars = {};
+        ROLES.forEach(([key, rol]) => {
+          if (!isHex(t[key])) return;
+          vars['--color-' + rol] = t[key];
+          vars['--color-sobre-' + rol] = window.contraste.onColor(t[key]);
+        });
+        if (isHex(t.colorTerciario)) {
+          ACCENTS.forEach(([key, rol]) => {
+            if (isHex(t[key])) vars['--color-' + rol + '-texto'] = window.contraste.accentText(t[key], t.colorTerciario);
+          });
+        }
+        return vars;
+      },
+
+      // Acentos que no llegan a 3:1 sobre el terciario: los documentos usarán el tono ajustado. No impide guardar.
+      contrastWarnings() {
+        const t = this.form.tema;
+        if (!isHex(t.colorTerciario)) return [];
+        return ACCENTS.filter(([key]) => isHex(t[key]))
+          .map(([key, rol]) => ({ rol, color: t[key].toUpperCase(), ratio: window.contraste.contrast(t[key], t.colorTerciario) }))
+          .filter((w) => w.ratio < 3)
+          .map((w) => ({
+            ...w,
+            // truncado, para no mostrar "3.0:1" en un par que no llega a 3:1
+            ratioTexto: (Math.floor(w.ratio * 10) / 10).toFixed(1),
+            ajustado: window.contraste.accentText(w.color, t.colorTerciario),
+          }));
+      },
+
       async save() {
         this.saving = true;
         this.errors = {};
         try {
           this.form = await window.api.put('/ajustes', this.form, { silent: true });
-          window.reloadTheme(); // recarga tema.css (vista previa y colores de los badges)
+          window.reloadTheme(); // recarga tema.css (colores de los badges de toda la app)
           window.notify('Ajustes guardados', 'ok');
         } catch (e) {
           if (e.fields && Object.keys(e.fields).length) {

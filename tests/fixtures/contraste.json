@@ -1,0 +1,32 @@
+{
+  "_comentario": "Casos compartidos por tests/test_theme.cpp y tests/js/contraste.test.js: el C++ (documentos) y web/js/contraste.js (vista previa de Ajustes) deben dar exactamente estos colores.",
+  "sobre": [
+    { "caso": "primario del usuario (claro)", "fondo": "#D6E7FF", "sobre": "#1B1B1F" },
+    { "caso": "secundario del usuario (oscuro)", "fondo": "#2F2B28", "sobre": "#FFFFFF" },
+    { "caso": "terciario del usuario (casi negro)", "fondo": "#010042", "sobre": "#FFFFFF" },
+    { "caso": "primario por defecto", "fondo": "#1F3A5F", "sobre": "#FFFFFF" },
+    { "caso": "secundario por defecto (el blanco solo da 2.99:1)", "fondo": "#E07A3F", "sobre": "#1B1B1F" },
+    { "caso": "terciario por defecto", "fondo": "#F4EFE6", "sobre": "#1B1B1F" },
+    { "caso": "gris medio: ni blanco ni #1B1B1F llegan a 4.5:1", "fondo": "#777777", "sobre": "#000000" },
+    { "caso": "blanco", "fondo": "#FFFFFF", "sobre": "#1B1B1F" },
+    { "caso": "negro", "fondo": "#000000", "sobre": "#FFFFFF" },
+    { "caso": "gris limite: el blanco aun llega (4.54:1)", "fondo": "#767676", "sobre": "#FFFFFF" },
+    { "caso": "gris limite: gana el blanco pero no llega", "fondo": "#7A7A7A", "sobre": "#000000" },
+    { "caso": "gris limite: gana #1B1B1F pero no llega", "fondo": "#808080", "sobre": "#000000" },
+    { "caso": "gris limite: #1B1B1F ya llega (4.59:1)", "fondo": "#848484", "sobre": "#1B1B1F" }
+  ],
+  "acentos": [
+    { "caso": "primario del usuario sobre su terciario", "acento": "#D6E7FF", "terciario": "#010042", "texto": "#D6E7FF", "ajuste": "ninguno" },
+    { "caso": "secundario del usuario sobre su terciario", "acento": "#2F2B28", "terciario": "#010042", "texto": "#655D56", "ajuste": "aclarar" },
+    { "caso": "primario por defecto", "acento": "#1F3A5F", "terciario": "#F4EFE6", "texto": "#1F3A5F", "ajuste": "ninguno" },
+    { "caso": "secundario por defecto (2.6:1)", "acento": "#E07A3F", "terciario": "#F4EFE6", "texto": "#DC6927", "ajuste": "oscurecer" },
+    { "caso": "acento mas claro que un terciario claro", "acento": "#FFFF00", "terciario": "#F4EFE6", "texto": "#8F8F00", "ajuste": "oscurecer" },
+    { "caso": "gris igual al terciario gris (el terciario cuenta como claro)", "acento": "#777777", "terciario": "#777777", "texto": "#2E2E2E", "ajuste": "oscurecer" },
+    { "caso": "blanco sobre blanco", "acento": "#FFFFFF", "terciario": "#FFFFFF", "texto": "#949494", "ajuste": "oscurecer" },
+    { "caso": "negro sobre negro", "acento": "#000000", "terciario": "#000000", "texto": "#5A5A5A", "ajuste": "aclarar" },
+    { "caso": "primario por defecto sobre el terciario del usuario", "acento": "#1F3A5F", "terciario": "#010042", "texto": "#335F9B", "ajuste": "aclarar" },
+    { "caso": "primario del usuario sobre el terciario por defecto", "acento": "#D6E7FF", "terciario": "#F4EFE6", "texto": "#3488FF", "ajuste": "oscurecer" },
+    { "caso": "justo por debajo de 3:1 (2.99:1)", "acento": "#E07A3F", "terciario": "#FFFFFF", "texto": "#E0793E", "ajuste": "oscurecer" },
+    { "caso": "acento que ya llega sobre negro", "acento": "#3B5BDB", "terciario": "#000000", "texto": "#3B5BDB", "ajuste": "ninguno" }
+  ]
+}

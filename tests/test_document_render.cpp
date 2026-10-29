@@ -2,6 +2,7 @@
 
 #include <cstdlib>
 #include <fstream>
+#include <map>
 #include <regex>
 
 #include "document_env.hpp"
@@ -214,6 +215,41 @@ TEST_CASE("render: cada formato aplica su clase de composicion") {
     const std::string mobile = render(e, id, "movil-9x16");
     CHECK(has(mobile, "class=\"formato-movil-9x16 modo-preview\""));
     CHECK(has(mobile, "width: 1080px; height: 1920px"));
+}
+
+TEST_CASE("render: ningun texto del documento tiene un color fijo ni se atenua con opacidad") {
+    DocEnv e("wc_render_contraste");
+    const auto h = e.house("Casa");
+    const std::string html = render(e, flyer_of(e, h), "instagram-4x5", RenderMode::Export);
+    const auto from = html.find("<style>"), to = html.find("</style>");
+    REQUIRE(from != std::string::npos);
+    REQUIRE(to != std::string::npos);
+    // sin comentarios, que si no quedarían delante del selector
+    const std::string css = std::regex_replace(html.substr(from, to - from), std::regex(R"(/\*[\s\S]*?\*/)"), "");
+
+    // reglas sin llaves dentro (las de @media también salen, sin el @media)
+    static const std::regex rule_re(R"(([^{}]+)\{([^{}]*)\})");
+    static const std::regex fixed_color(R"((^|[\s;{])color:\s*(#fff\b|#ffffff\b|#1b1b1f\b))", std::regex::icase);
+    std::map<std::string, std::string> rules;
+    for (auto it = std::sregex_iterator(css.begin(), css.end(), rule_re); it != std::sregex_iterator(); ++it) {
+        std::string selector = std::regex_replace((*it)[1].str(), std::regex(R"(^\s+|\s+$)"), "");
+        const std::string body = (*it)[2].str();
+        rules[selector] += body;
+        // la barra "Guardar como PDF" es de pantalla y tiene un fondo oscuro fijo: su texto blanco no ignora el fondo
+        if (selector.find(".barra-pdf") == 0 && selector != ".barra-pdf button") continue;
+        INFO("regla: " << selector << " { " << body << " }");
+        CHECK_FALSE(std::regex_search(body, fixed_color));
+        CHECK(body.find("opacity:") == std::string::npos);
+    }
+
+    for (const char* rol : {"primario", "secundario", "terciario"}) {
+        const std::string selector = std::string(".badge.") + rol;
+        INFO(selector);
+        REQUIRE(rules.count(selector) == 1);
+        CHECK(has(rules[selector], std::string("color: var(--color-sobre-") + rol));
+    }
+    CHECK(has(rules[".badge.mas"], "color: var(--color-sobre-terciario"));
+    CHECK(has(rules[".pagina"], "color: var(--color-sobre-terciario"));
 }
 
 // ---------- GET /render/{id}/{formato} ----------

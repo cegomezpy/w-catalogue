@@ -11,6 +11,7 @@
   <script src="/js/app.js"></script>
   <script src="/js/ajustes.js"></script>
   <script src="/js/coords.js"></script>
+  <script src="/js/contraste.js"></script>
   <script src="/js/fotos.js"></script>
   <script src="/js/casas.js"></script>
   <script src="/js/documentos.js"></script>
@@ -78,18 +79,31 @@
             </div>
 
             <h3>Vista previa</h3>
-            <div class="preview" id="theme-preview">
+            <!-- las variables se calculan del formulario sin guardar (previewVars) -->
+            <div class="preview" id="theme-preview" :style="previewVars()">
               <div class="preview-head" style="background: var(--color-primario)">
-                <span class="preview-title" style="font-family: var(--fuente-titulos); color: var(--color-terciario)">Casa amplia con jardín</span>
+                <span class="preview-title" style="font-family: var(--fuente-titulos); color: var(--color-sobre-primario)">Casa amplia con jardín</span>
               </div>
-              <div class="preview-body" style="background: var(--color-terciario)">
-                <p style="font-family: var(--fuente-texto)">Luminosa casa de tres habitaciones, cocina integral y patio. Peña, ñandú, acción.</p>
+              <div class="preview-body" style="background: var(--color-terciario); color: var(--color-sobre-terciario); font-family: var(--fuente-texto)">
+                <p class="preview-precio" style="font-family: var(--fuente-titulos); color: var(--color-secundario-texto)">85,000 USD</p>
+                <p>Luminosa casa de tres habitaciones, cocina integral y patio. Peña, ñandú, acción.</p>
+                <p class="preview-datos"><strong style="color: var(--color-primario-texto)">3</strong> cuartos · <strong style="color: var(--color-primario-texto)">2</strong> baños</p>
                 <div class="badges">
-                  <span class="badge" style="background: var(--color-primario); color: var(--color-terciario); font-family: var(--fuente-texto)">Primario</span>
-                  <span class="badge" style="background: var(--color-secundario); color: #fff; font-family: var(--fuente-texto)">Secundario</span>
-                  <span class="badge" style="background: var(--color-terciario); color: var(--color-primario); border: 1px solid var(--color-primario); font-family: var(--fuente-texto)">Terciario</span>
+                  <span class="badge rol-primario">Primario</span>
+                  <span class="badge rol-secundario">Secundario</span>
+                  <span class="badge rol-terciario">Terciario</span>
                 </div>
               </div>
+            </div>
+            <div id="avisos-contraste">
+              <template x-for="w in contrastWarnings()" :key="w.rol">
+                <p class="warn aviso-contraste">
+                  El <span x-text="w.rol"></span> (<span x-text="w.color"></span>) sobre el terciario tiene un contraste de
+                  <b x-text="w.ratioTexto + ':1'"></b>, y los títulos, el precio y los datos necesitan 3:1.
+                  En los documentos se usará este tono ajustado: <span class="chip" :style="{ background: w.ajustado }"></span>
+                  <b x-text="w.ajustado"></b>.
+                </p>
+              </template>
             </div>
           </div>
 
