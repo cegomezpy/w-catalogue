@@ -8,7 +8,7 @@
 namespace wcatalog {
 
 // Resultado de un intento de PDF. Si falla, `reason` es uno de:
-//   edge_no_encontrado | tiempo_agotado | fallo_edge
+//   edge_no_encontrado | tiempo_agotado | perfil_en_uso | fallo_edge
 // y `message` explica el motivo para el usuario.
 struct PdfResult {
     bool ok = false;

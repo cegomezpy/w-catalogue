@@ -22,12 +22,13 @@ body {
 }
 .pagina:last-of-type { break-after: auto; page-break-after: auto; }
 
-/* Solo el HTML exportado (con la barra "Guardar como PDF") se ve en pantalla con márgenes y ajustado al ancho */
+/* El HTML exportado (con la barra "Guardar como PDF") se ve en pantalla con márgenes, ajustado al ancho
+   y con scroll entre páginas. La vista previa muestra una sola página, sin scroll. */
 @media screen {
   html { overflow-x: hidden; }
-  body.con-barra { padding: 72px 0 8px; }
-  body.con-barra .pagina { margin: 0 auto 24px; box-shadow: 0 6px 28px rgba(0, 0, 0, .22); zoom: var(--escala, 1); }
-  :root:has(body:not(.con-barra)) { overflow: hidden; }
+  body.modo-export { padding: 72px 0 8px; }
+  body.modo-export .pagina { margin: 0 auto 24px; box-shadow: 0 6px 28px rgba(0, 0, 0, .22); zoom: var(--escala, 1); }
+  :root:has(body.modo-preview) { overflow: hidden; }
 }
 @media print {
   body { background: none; padding: 0; }

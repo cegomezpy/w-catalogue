@@ -1,3 +1,4 @@
+{# Regla de Inja (trim_blocks): se borran los espacios y el primer salto de línea que siguen al cierre de un bloque o de un comentario. No dejar espacios significativos justo después del cierre de un bloque (por ejemplo, dentro de un atributo class). #}
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -10,7 +11,7 @@
 @page { size: {{ formato.ancho }}px {{ formato.alto }}px; margin: 0 }
 </style>
 </head>
-<body class="formato-{{ formato.id }}{% if modo == "export" %} con-barra{% endif %}">
+<body class="formato-{{ formato.id }} modo-{{ modo }}">
 {% if modo == "export" %}
 {% include "_barra_pdf.html" %}
 {% endif %}

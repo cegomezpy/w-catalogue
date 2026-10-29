@@ -97,10 +97,14 @@ TEST_CASE("assets: un origen que falta da un error con la ruta") {
 // ---------- PDF con Edge headless ----------
 
 #include <chrono>
+#include <functional>
+#include <optional>
 #include <regex>
+#include <thread>
 
 #include "documents/pdf_generator.hpp"
 #include "runtime/edge_launcher.hpp"
+#include "runtime/paths.hpp"
 
 namespace {
 
@@ -113,6 +117,42 @@ bool media_box(const fs::path& pdf, double& w, double& h) {
     w = std::stod(m[1]);
     h = std::stod(m[2]);
     return true;
+}
+
+const wchar_t* kCmd = L"C:\\Windows\\System32\\cmd.exe";
+
+// Un generador que lanza `cmd` en lugar de Edge
+EdgePdfGenerator fake_edge(const fs::path& profile, std::function<std::wstring(const fs::path& pdf)> command,
+                           int timeout_seconds = 30) {
+    EdgePdfGenerator::Options o;
+    o.find_edge = [] { return std::optional<fs::path>{kCmd}; };
+    o.profile_dir = profile;
+    o.base_timeout_seconds = timeout_seconds;
+    o.per_page_seconds = 0;
+    o.command_override = [command](const fs::path&, const fs::path&, const fs::path& pdf) { return command(pdf); };
+    return EdgePdfGenerator(o);
+}
+
+// cmd que lanza el lote `bat` con start /b y sale enseguida, como Edge cuando se relanza a sí mismo
+std::wstring detached(const fs::path& bat) {
+    return std::wstring(kCmd) + L" /c start \"\" /b cmd /c \"" + bat.wstring() + L"\"";
+}
+
+// Pone una variable en el entorno del proceso de test y la restaura al salir de ámbito
+struct ScopedEnv {
+    std::wstring name;
+    std::optional<std::wstring> previous;
+    ScopedEnv(const wchar_t* n, const wchar_t* value) : name(n) {
+        wchar_t buf[1024] = {};
+        const DWORD len = GetEnvironmentVariableW(n, buf, 1024);
+        if (len > 0 && len < 1024) previous = std::wstring(buf, len);
+        SetEnvironmentVariableW(n, value);
+    }
+    ~ScopedEnv() { SetEnvironmentVariableW(name.c_str(), previous ? previous->c_str() : nullptr); }
+};
+
+long long millis_since(std::chrono::steady_clock::time_point start) {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
 }
 
 const char* kSimplePage =
@@ -141,23 +181,67 @@ TEST_CASE("PDF: Edge ausente devuelve edge_no_encontrado") {
     CHECK_FALSE(fs::exists(t.path / "a.pdf"));
 }
 
-TEST_CASE("PDF: un proceso que tarda demasiado se detiene y da tiempo_agotado") {
-    Dir t("wc_pdf_timeout");
-    EdgePdfGenerator::Options o;
-    o.find_edge = [] { return std::optional<fs::path>{"C:\\Windows\\System32\\cmd.exe"}; };
-    o.profile_dir = t.path / "perfil";
-    o.base_timeout_seconds = 1;
-    o.per_page_seconds = 0;
-    o.command_override = [](const fs::path&, const fs::path&, const fs::path&) {
-        return std::wstring(L"C:\\Windows\\System32\\cmd.exe /c ping -n 30 127.0.0.1");
-    };
-    EdgePdfGenerator gen(o);
+TEST_CASE("PDF: espera a los procesos que siguen vivos cuando el primero sale (Edge relanzado)") {
+    Dir t("wc_pdf_relaunch");
+    write_text_file(t.path / "fuente.pdf", "%PDF-1.4\n%falso\n");
+    // el nieto tarda ~2 s y luego deja el PDF; el proceso lanzado sale enseguida con 0
+    write_text_file(t.path / "nieto.cmd", "@ping -n 3 127.0.0.1 >nul\r\n@copy /y \"" + to_utf8(t.path / "fuente.pdf") +
+                                              "\" \"" + to_utf8(t.path / "a.pdf") + "\" >nul\r\n");
+    EdgePdfGenerator gen = fake_edge(t.path / "perfil", [&](const fs::path&) { return detached(t.path / "nieto.cmd"); });
     const auto start = std::chrono::steady_clock::now();
     const PdfResult r = gen.generate(t.path / "a.html", t.path / "a.pdf", 1);
-    const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - start).count();
+    INFO(r.reason << ": " << r.message);
+    CHECK(r.ok);
+    CHECK(millis_since(start) >= 1500);
+    CHECK(slurp(t.path / "a.pdf").substr(0, 4) == "%PDF");
+}
+
+TEST_CASE("PDF: al agotarse el tiempo se detienen todos los procesos lanzados y da tiempo_agotado") {
+    Dir t("wc_pdf_timeout");
+    // el nieto escribiría la marca a los ~3 s; el tiempo máximo es 1 s
+    write_text_file(t.path / "nieto.cmd", "@ping -n 4 127.0.0.1 >nul\r\n@echo vivo>\"" + to_utf8(t.path / "marca.txt") + "\"\r\n");
+    EdgePdfGenerator gen = fake_edge(t.path / "perfil", [&](const fs::path&) { return detached(t.path / "nieto.cmd"); }, 1);
+    const auto start = std::chrono::steady_clock::now();
+    const PdfResult r = gen.generate(t.path / "a.html", t.path / "a.pdf", 1);
     CHECK_FALSE(r.ok);
     CHECK(r.reason == "tiempo_agotado");
-    CHECK(elapsed < 15);
+    CHECK(millis_since(start) < 15000);
+    std::this_thread::sleep_for(std::chrono::milliseconds(4000));
+    CHECK_FALSE(fs::exists(t.path / "marca.txt"));  // el nieto no sobrevivió
+}
+
+TEST_CASE("PDF: Edge se lanza sin __COMPAT_LAYER y con el resto del entorno") {
+    Dir t("wc_pdf_env");
+    ScopedEnv layer(L"__COMPAT_LAYER", L"RunAsInvoker");
+    ScopedEnv mark(L"WCATALOG_TEST_MARCA", L"presente");
+    EdgePdfGenerator gen = fake_edge(t.path / "perfil", [&](const fs::path&) {
+        return std::wstring(kCmd) + L" /c set > \"" + (t.path / "entorno.txt").wstring() + L"\"";
+    });
+    gen.generate(t.path / "a.html", t.path / "a.pdf", 1);
+    const std::string env = slurp(t.path / "entorno.txt");
+    REQUIRE_FALSE(env.empty());
+    CHECK(env.find("WCATALOG_TEST_MARCA=presente") != std::string::npos);
+    CHECK(env.find("__COMPAT_LAYER") == std::string::npos);
+}
+
+TEST_CASE("PDF: el resultado lo decide el archivo; el codigo 21 es perfil_en_uso") {
+    Dir t("wc_pdf_exitcodes");
+    // sale con 21 sin PDF: otro Edge tiene el perfil
+    PdfResult r = fake_edge(t.path / "perfil", [](const fs::path&) { return std::wstring(kCmd) + L" /c exit 21"; })
+                      .generate(t.path / "a.html", t.path / "a.pdf", 1);
+    CHECK_FALSE(r.ok);
+    CHECK(r.reason == "perfil_en_uso");
+    CHECK(r.message.find("en uso") != std::string::npos);
+
+    // sale con 1 pero deja un PDF válido
+    write_text_file(t.path / "fuente.pdf", "%PDF-1.4\n%falso\n");
+    r = fake_edge(t.path / "perfil", [&](const fs::path& pdf) {
+            return std::wstring(kCmd) + L" /c copy /y \"" + (t.path / "fuente.pdf").wstring() + L"\" \"" + pdf.wstring() +
+                   L"\" >nul & exit 1";
+        }).generate(t.path / "a.html", t.path / "a.pdf", 1);
+    INFO(r.reason << ": " << r.message);
+    CHECK(r.ok);
+    CHECK(fs::exists(t.path / "a.pdf"));
 }
 
 TEST_CASE("PDF: un codigo de salida distinto de cero o un archivo no valido dan fallo_edge") {
@@ -210,4 +294,24 @@ TEST_CASE("PDF: Edge genera un PDF de 1080x1350 (810 x 1012.5 pt) con el texto s
     REQUIRE(media_box(t.path / "salida.pdf", w, h));
     CHECK(w == doctest::Approx(810.0).epsilon(0.002));
     CHECK(h == doctest::Approx(1012.5).epsilon(0.002));  // Edge redondea a pixeles de dispositivo: ~1013
+}
+
+TEST_CASE("PDF: con __COMPAT_LAYER en el entorno (Edge se relanzaria) se genera igual el PDF de 1080x1350") {
+    if (!find_edge()) {
+        MESSAGE("Edge no esta instalado: prueba omitida");
+        return;
+    }
+    // al abrir la app desde el Explorador, Windows le pone __COMPAT_LAYER (p. ej. DetectorsAppHealth)
+    ScopedEnv layer(L"__COMPAT_LAYER", L"RunAsInvoker");
+    Dir t("wc_pdf_real_compat");
+    write_text_file(t.path / "pagina.html", kSimplePage);
+    EdgePdfGenerator::Options o;
+    o.profile_dir = t.path / "perfil";
+    const PdfResult r = EdgePdfGenerator(o).generate(t.path / "pagina.html", t.path / "salida.pdf", 1);
+    INFO(r.reason << ": " << r.message);
+    REQUIRE(r.ok);
+    double w = 0, h = 0;
+    REQUIRE(media_box(t.path / "salida.pdf", w, h));
+    CHECK(w == doctest::Approx(810.0).epsilon(0.002));
+    CHECK(h == doctest::Approx(1012.5).epsilon(0.002));
 }

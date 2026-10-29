@@ -65,7 +65,7 @@ TEST_CASE("render: flyer de casa minima, sin secciones vacias") {
     DocEnv e("wc_render_min");
     const auto h = e.house("Casa minima");
     const std::string html = render(e, flyer_of(e, h));
-    CHECK(has(html, "<!DOCTYPE html>"));
+    CHECK(html.rfind("<!DOCTYPE html>", 0) == 0);  // el comentario inicial de _inicio.html no deja rastro
     CHECK(has(html, "<h1 class=\"titulo\">Casa minima</h1>"));
     CHECK(has(html, "foto-neutra"));
     CHECK(has(html, "<div class=\"precio\">Consultar</div>"));
@@ -75,7 +75,7 @@ TEST_CASE("render: flyer de casa minima, sin secciones vacias") {
     }
     CHECK_FALSE(has_empty_block(html));
     CHECK(has(html, "@page { size: 1080px 1350px; margin: 0 }"));
-    CHECK(has(html, "class=\"formato-instagram-4x5\""));
+    CHECK(has(html, "class=\"formato-instagram-4x5 modo-preview\""));
     CHECK(count(html, "class=\"pagina casa\"") == 1);
 }
 
@@ -193,6 +193,8 @@ TEST_CASE("render: modo export incluye la barra Guardar como PDF y rutas relativ
     const auto h = e.house("Casa");
     e.photo(h);
     const std::string html = render(e, flyer_of(e, h), "instagram-4x5", RenderMode::Export);
+    // clases separadas: con trim_blocks, un espacio tras %} desaparecía y quedaba "formato-instagram-4x5con-barra"
+    CHECK(has(html, "<body class=\"formato-instagram-4x5 modo-export\">"));
     CHECK(has(html, "Guardar como PDF"));
     CHECK(has(html, "class=\"barra-pdf no-print\""));
     CHECK(has(html, "window.print()"));
@@ -207,10 +209,10 @@ TEST_CASE("render: cada formato aplica su clase de composicion") {
     DocEnv e("wc_render_formats");
     const auto h = e.house("Casa");
     const auto id = flyer_of(e, h);
-    CHECK(has(render(e, id, "instagram-4x5"), "class=\"formato-instagram-4x5\""));
-    CHECK(has(render(e, id, "landscape-16x9"), "class=\"formato-landscape-16x9\""));
+    CHECK(has(render(e, id, "instagram-4x5"), "class=\"formato-instagram-4x5 modo-preview\""));
+    CHECK(has(render(e, id, "landscape-16x9"), "class=\"formato-landscape-16x9 modo-preview\""));
     const std::string mobile = render(e, id, "movil-9x16");
-    CHECK(has(mobile, "class=\"formato-movil-9x16\""));
+    CHECK(has(mobile, "class=\"formato-movil-9x16 modo-preview\""));
     CHECK(has(mobile, "width: 1080px; height: 1920px"));
 }
 
