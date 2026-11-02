@@ -43,6 +43,12 @@ std::string format_number(double d) {
 
 bool is_option_type(const std::string& type) { return type == "opcion" || type == "multiopcion"; }
 
+bool icon_name_ok(const std::string& name) {
+    if (name.size() > 40) return false;
+    return std::all_of(name.begin(), name.end(),
+                       [](unsigned char c) { return std::islower(c) || std::isdigit(c) || c == '-'; });
+}
+
 std::optional<std::string> serialize_feature_value(const Feature& f, const Json& value) {
     if (value.is_null()) return std::nullopt;
 

@@ -14,6 +14,7 @@
 #include "documents/document_renderer.hpp"
 #include "documents/document_service.hpp"
 #include "documents/formats.hpp"
+#include "documents/icon_library.hpp"
 #include "documents/pdf_generator.hpp"
 #include "documents/template_engine.hpp"
 #include "fonts/font_library.hpp"
@@ -87,7 +88,8 @@ int run() {
     // Gracia de 10 s tras perder la última conexión; 30 s para que la primera ventana cargue.
     Lifecycle lifecycle(10s, 30s, request_exit);
 
-    HttpServer server(resolve_web_dir(paths.exe_dir));
+    const std::filesystem::path web_dir = resolve_web_dir(paths.exe_dir);
+    HttpServer server(web_dir);
     AppContext ctx;
     ctx.version = app_version();
     ctx.data_dir = paths.data_dir;
@@ -121,7 +123,8 @@ int run() {
     documents.cleanup_tmp();
     TemplateEngine template_engine(templates_dir);
     DocumentRenderer renderer(template_engine);
-    DocumentContextBuilder context_builder(documents, houses, settings, fonts, paths.photos_dir);
+    IconLibrary icons(web_dir / "vendor" / "icons");  // los mismos SVG que usa la interfaz
+    DocumentContextBuilder context_builder(documents, houses, settings, fonts, icons, paths.photos_dir);
     EdgePdfGenerator pdf_generator;
     DocumentExporter exporter(context_builder, renderer, documents, formats, paths.outputs_dir, pdf_generator);
     register_format_routes(server.raw(), formats);

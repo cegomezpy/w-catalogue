@@ -12,6 +12,7 @@
   <script src="/js/ajustes.js"></script>
   <script src="/js/coords.js"></script>
   <script src="/js/contraste.js"></script>
+  <script src="/js/paginas.js"></script>
   <script src="/js/fotos.js"></script>
   <script src="/js/casas.js"></script>
   <script src="/js/documentos.js"></script>
@@ -897,8 +898,13 @@
                 <p class="hint" x-show="dirty">La vista previa muestra lo último guardado.</p>
                 <div class="preview-box" x-ref="previewBox">
                   <div class="preview-frame-wrap" :style="previewBoxStyle()">
-                    <iframe id="doc-preview" title="Vista previa del documento" :src="previewUrl()" :style="previewFrameStyle()"></iframe>
+                    <iframe id="doc-preview" x-ref="previewFrame" title="Vista previa del documento" :src="previewUrl()" :style="previewFrameStyle()" @load="onPreviewLoad()"></iframe>
                   </div>
+                </div>
+                <div class="preview-pages" x-show="previewNav">
+                  <button type="button" class="btn" :disabled="!(previewNav && previewNav.hasPrev)" @click="showPreviewPage(previewPageIndex - 1)" title="Página anterior" aria-label="Página anterior">‹</button>
+                  <span id="doc-pagina-previa" x-text="previewNav ? previewNav.label : ''"></span>
+                  <button type="button" class="btn" :disabled="!(previewNav && previewNav.hasNext)" @click="showPreviewPage(previewPageIndex + 1)" title="Página siguiente" aria-label="Página siguiente">›</button>
                 </div>
               </div>
             </div>

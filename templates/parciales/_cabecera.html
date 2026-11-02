@@ -1,0 +1,15 @@
+{# Título y ubicación. El icono va delante del lugar o, si no hay dirección, de las coordenadas. #}
+<div class="cabecera">
+  <h1 class="titulo">{{ casa.titulo }}</h1>
+{% if casa.ubicacion.texto or casa.ubicacion.mapa_url %}
+  <div class="ubicacion">
+    <span class="lugar">{% if casa.ubicacion.icono_svg %}{{ casa.ubicacion.icono_svg }}{% endif %}{% if casa.ubicacion.texto %}<span class="direccion">{{ casa.ubicacion.texto }}</span>{% else %}<span class="coordenadas">{{ casa.ubicacion.coordenadas_texto }}</span>{% endif %}</span>
+{% if casa.ubicacion.texto and casa.ubicacion.mapa_url %}
+    <span class="coordenadas">{{ casa.ubicacion.coordenadas_texto }}</span>
+{% endif %}
+{% if casa.ubicacion.mapa_url %}
+    <a href="{{ casa.ubicacion.mapa_url }}">Ver en el mapa</a>
+{% endif %}
+  </div>
+{% endif %}
+</div>

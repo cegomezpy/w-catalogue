@@ -20,22 +20,29 @@ namespace wcatalog {
 
 namespace {
 
-// En Inja una cadena vacía cuenta como verdadera; aquí un texto vacío equivale a "no hay dato" (null), para que
-// `{% if x %}` omita el bloque.
-void escape_strings(Json& j) {
-    if (j.is_string()) {
-        if (j.get_ref<const std::string&>().empty()) j = nullptr;
-        else j = html_escape(j.get<std::string>());
-    } else if (j.is_array() || j.is_object()) {
-        for (auto& item : j) escape_strings(item);
-    }
-}
-
 bool ends_with(const std::string& s, const std::string& suffix) {
     return s.size() >= suffix.size() && s.compare(s.size() - suffix.size(), suffix.size(), suffix) == 0;
 }
 
-// Todo texto de los datos va a HTML ya escapado, salvo las hojas de estilo (claves *_css de primer nivel).
+// En Inja una cadena vacía cuenta como verdadera; aquí un texto vacío equivale a "no hay dato" (null), para que
+// `{% if x %}` omita el bloque. Las claves *_svg, a cualquier profundidad, son iconos de web/vendor/icons/ elegidos
+// por un nombre validado (IconLibrary): van sin escapar y el texto del usuario nunca llega a ellas.
+void escape_strings(Json& j) {
+    if (j.is_string()) {
+        if (j.get_ref<const std::string&>().empty()) j = nullptr;
+        else j = html_escape(j.get<std::string>());
+    } else if (j.is_object()) {
+        for (auto it = j.begin(); it != j.end(); ++it) {
+            if (!ends_with(it.key(), "_svg")) escape_strings(it.value());
+            else if (it.value().is_string() && it.value().get_ref<const std::string&>().empty()) it.value() = nullptr;
+        }
+    } else if (j.is_array()) {
+        for (auto& item : j) escape_strings(item);
+    }
+}
+
+// Todo texto de los datos va a HTML ya escapado, salvo las hojas de estilo (claves *_css de primer nivel) y los
+// iconos (claves *_svg).
 Json escaped_copy(const Json& data) {
     Json out = data;
     if (!out.is_object()) {

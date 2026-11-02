@@ -1,0 +1,23 @@
+{# Portada del catálogo: la imagen a sangre (o el bloque neutro) y, encima, un panel con el número de propiedades,
+   el título y la descripción; al pie, la banda de contacto. #}
+<section class="pagina portada" style="width: {{ formato.ancho }}px; height: {{ formato.alto }}px; --lineas: {{ formato.lineas_descripcion }}" data-lineas="{{ formato.lineas_descripcion }}">
+<div class="zona-fotos" data-distribucion="una">
+  <div class="hueco">
+{% if portada %}
+    <img src="{{ portada.src }}" alt="">
+{% else %}
+    <div class="foto-neutra"></div>
+{% endif %}
+  </div>
+</div>
+<div class="panel">
+{% if casas %}
+  <span class="cantidad">{{ documento.casas_texto }}</span>
+{% endif %}
+  <h1 class="titulo">{{ documento.titulo }}</h1>
+{% if documento.descripcion %}
+  <div class="texto"><p class="descripcion">{{ documento.descripcion }}</p></div>
+{% endif %}
+</div>
+{% include "_contacto.html" %}
+</section>

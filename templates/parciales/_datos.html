@@ -1,0 +1,7 @@
+{% if casa.datos %}
+<div class="datos">
+{% for d in casa.datos %}
+  <div class="dato">{% if d.icono_svg %}{{ d.icono_svg }}{% endif %}<span class="valor">{{ d.valor }}</span><span class="etiqueta-dato">{{ d.etiqueta }}</span></div>
+{% endfor %}
+</div>
+{% endif %}

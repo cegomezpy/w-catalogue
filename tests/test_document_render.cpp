@@ -41,6 +41,18 @@ std::string body_of(const std::string& html) {
 
 bool has(const std::string& html, const std::string& needle) { return html.find(needle) != std::string::npos; }
 
+// Cada <section class="pagina ..."> del documento, en orden (la última llega hasta el final del HTML).
+std::vector<std::string> pages_of(const std::string& html) {
+    std::vector<std::string> pages;
+    const std::string mark = "<section class=\"pagina ";
+    for (std::size_t pos = html.find(mark); pos != std::string::npos;) {
+        const std::size_t next = html.find(mark, pos + mark.size());
+        pages.push_back(html.substr(pos, next == std::string::npos ? std::string::npos : next - pos));
+        pos = next;
+    }
+    return pages;
+}
+
 int count(const std::string& html, const std::string& needle) {
     int n = 0;
     for (std::size_t pos = html.find(needle); pos != std::string::npos; pos = html.find(needle, pos + needle.size())) ++n;
@@ -70,14 +82,17 @@ TEST_CASE("render: flyer de casa minima, sin secciones vacias") {
     CHECK(has(html, "<h1 class=\"titulo\">Casa minima</h1>"));
     CHECK(has(html, "foto-neutra"));
     CHECK(has(html, "<div class=\"precio\">Consultar</div>"));
-    for (const char* absent : {"class=\"badges\"", "class=\"ubicacion\"", "class=\"contacto\"", "class=\"datos\"",
-                               "class=\"descripcion\"", "class=\"etiquetas\"", "barra-pdf", "<img"}) {
+    for (const char* absent : {"class=\"badges\"", "class=\"ubicacion\"", "class=\"pie contacto\"", "class=\"datos\"",
+                               "class=\"texto\"", "class=\"descripcion\"", "class=\"etiquetas\"", "class=\"cabecera-catalogo\"",
+                               "barra-pdf", "<img"}) {
         CHECK_MESSAGE(!has(body_of(html), absent), absent);
     }
     CHECK_FALSE(has_empty_block(html));
     CHECK(has(html, "@page { size: 1080px 1350px; margin: 0 }"));
     CHECK(has(html, "class=\"formato-instagram-4x5 modo-preview\""));
+    CHECK(count(html, "class=\"pagina ") == 1);
     CHECK(count(html, "class=\"pagina casa\"") == 1);
+    CHECK(has(html, "<div class=\"zona-fotos\" data-distribucion=\"una\">"));
 }
 
 TEST_CASE("render: precio oculto no deja ningun texto de precio") {
@@ -105,12 +120,18 @@ TEST_CASE("render: flyer completo con ubicacion, mapa, datos, contacto y fotos")
     const std::string html = render(e, flyer_of(e, h));
     CHECK(has(html, "<span class=\"etiqueta\">En venta</span>"));
     CHECK(has(html, "<div class=\"precio\">85,000 USD</div>"));
-    CHECK(has(html, "<span class=\"texto\">Miramar</span>"));
+    CHECK(has(html, "<span class=\"direccion\">Miramar</span>"));
     CHECK(has(html, "href=\"https://www.google.com/maps?q=23.1136,-82.3666\""));
     CHECK(has(html, "<p class=\"descripcion\">Amplia y luminosa.</p>"));
     CHECK(has(html, "<span class=\"valor\">3</span><span class=\"etiqueta-dato\">Cuartos</span>"));
     CHECK(has(html, "<span class=\"nombre\">Ana</span>"));
-    CHECK(has(html, "Tel. +53 5555 5555"));
+    // cada dato y el contacto con su icono en línea, sin escapar
+    CHECK(has(html, "<div class=\"dato\">" + e.icons.svg("bed-double") + "<span class=\"valor\">3</span>"));
+    CHECK(has(html, "<span class=\"item telefono\">" + e.icons.svg("phone") + "<span>+53 5555 5555</span></span>"));
+    CHECK(has(html, "<span class=\"lugar\">" + e.icons.svg("map-pin") + "<span class=\"direccion\">Miramar</span>"));
+    CHECK_FALSE(has(html, "Tel. "));
+    CHECK_FALSE(has(html, "&lt;svg"));
+    CHECK(count(html, "class=\"pagina ") == 1);
     CHECK(has(html, "/media/fotos/" + std::to_string(h) + "/" + std::to_string(photo) + "_opt.jpg"));
     CHECK_FALSE(has(html, "foto-neutra\""));
     CHECK_FALSE(has_empty_block(html));
@@ -172,7 +193,10 @@ TEST_CASE("render: catalogo con portada y una pagina por casa") {
     CHECK(html.find("Casa A") < html.find("Casa B"));
     // la portada usa la foto elegida
     const std::string cover = "/media/fotos/" + std::to_string(a) + "/" + std::to_string(pa) + "_opt.jpg";
-    CHECK(has(html, "<div class=\"foto\">\n    <img src=\"" + cover));
+    const std::vector<std::string> pages = pages_of(html);
+    REQUIRE(pages.size() == 4);
+    CHECK(has(pages[0], "class=\"pagina portada\""));
+    CHECK(has(pages[0], "<img src=\"" + cover + "\""));
     CHECK(has(html, "@page { size: 1920px 1080px; margin: 0 }"));
     CHECK_FALSE(has_empty_block(html));
 }
@@ -187,6 +211,64 @@ TEST_CASE("render: catalogo sin portada ni descripcion usa el bloque neutro y om
     CHECK_FALSE(has(body_of(html), "propiedades"));
     CHECK_FALSE(has(body_of(html), "class=\"descripcion\""));
     CHECK_FALSE(has_empty_block(html));
+}
+
+TEST_CASE("render: cada pagina de casa del catalogo lleva el titulo del catalogo y 'n / total'") {
+    DocEnv e("wc_render_cat_pages");
+    const auto a = e.house("Casa A"), b = e.house("Casa B"), c = e.house("Casa C"), d = e.house("Casa D");
+    Json cat = e.catalog("Casas en La Habana", {a, b, c, d});
+    for (const char* format : {"instagram-4x5", "landscape-16x9", "movil-9x16"}) {
+        INFO(format);
+        const std::vector<std::string> pages = pages_of(render(e, cat["id"].get<std::int64_t>(), format));
+        REQUIRE(pages.size() == 5);
+        CHECK(has(pages[0], "class=\"pagina portada\""));
+        CHECK_FALSE(has(pages[0], "cabecera-catalogo"));
+        CHECK(has(pages[2], "Casa B"));
+        CHECK(has(pages[2], "<span class=\"catalogo-titulo\">Casas en La Habana</span>"));
+        CHECK(has(pages[2], "<span class=\"catalogo-pagina\">2 / 4</span>"));
+        CHECK(has(pages[4], "<span class=\"catalogo-pagina\">4 / 4</span>"));
+    }
+    // un flyer no lleva cabecera de catálogo
+    const std::string flyer = render(e, flyer_of(e, a));
+    CHECK_FALSE(has(body_of(flyer), "cabecera-catalogo"));
+}
+
+TEST_CASE("render: la pagina de una casa con badges en el catalogo los muestra, con sus iconos") {
+    DocEnv e("wc_render_cat_badges");
+    Feature pool = e.features->create(Json{{"etiqueta", "Piscina"}, {"categoria", "espacios"}, {"tipo", "bool"},
+                                           {"icono", "waves-ladder"}, {"badge", Json{{"visible", true}, {"rol", "primario"}}}});
+    const auto plain = e.house("Sin badges");
+    const auto h = e.houses->create(Json{{"titulo", "Con piscina"},
+                                         {"caracteristicas", Json::array({Json{{"caracteristica_id", pool.id}, {"valor", true}}})}})["id"]
+                       .get<std::int64_t>();
+    Json cat = e.catalog("Cat", {plain, h});
+    for (const char* format : {"instagram-4x5", "landscape-16x9", "movil-9x16"}) {
+        INFO(format);
+        const std::vector<std::string> pages = pages_of(render(e, cat["id"].get<std::int64_t>(), format));
+        REQUIRE(pages.size() == 3);
+        CHECK_FALSE(has(pages[1], "class=\"badges\""));
+        CHECK(has(pages[2], "<div class=\"badges\" data-total=\"1\">"));
+        CHECK(has(pages[2], "<span class=\"badge primario\">" + e.icons.svg("waves-ladder") +
+                                "<span class=\"texto-badge\">Piscina</span></span>"));
+        // sin badges sobrantes, el "+N" queda oculto para que el script de encaje lo use si hace falta
+        CHECK(has(pages[2], "<span class=\"badge mas\" hidden>+0</span>"));
+    }
+}
+
+TEST_CASE("render: el script de encaje va en todas las paginas y el CSS tiene su respaldo") {
+    DocEnv e("wc_render_encaje");
+    const auto h = e.houses->create(Json{{"titulo", "Casa"}, {"descripcion", "Texto"}, {"barrio", "Miramar"}})["id"].get<std::int64_t>();
+    const std::string html = render(e, flyer_of(e, h));
+    const std::string body = body_of(html);
+    // el script busca el área de la descripción por su clase: ningún otro elemento puede llevarla
+    CHECK(count(body, "class=\"texto\"") == 1);
+    CHECK(has(body, "<div class=\"texto\"><p class=\"descripcion\">Texto</p></div>"));
+    CHECK(has(body, "<script>"));
+    CHECK(has(body, "window.addEventListener('load', encajarTodo)"));
+    CHECK(has(html, "data-lineas=\"6\""));
+    CHECK(has(html, "-webkit-line-clamp: var(--lineas, 6)"));
+    CHECK(has(html, "max-height: calc(var(--badges-filas)"));
+    CHECK(has(html, ".encajado .badges { max-height: none; }"));
 }
 
 TEST_CASE("render: modo export incluye la barra Guardar como PDF y rutas relativas") {

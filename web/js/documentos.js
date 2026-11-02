@@ -40,6 +40,9 @@
       previewFormat: '',
       previewKey: 0,
       previewScale: 1,
+      previewPageIndex: 0, // página elegida; se conserva al refrescar y al cambiar de formato
+      previewPages: { kinds: [], tops: [] },
+      previewNav: null, // ver previewPage (paginas.js); null si el documento tiene una sola página
       // exportación
       exportFormats: {},
       exporting: false,
@@ -131,6 +134,8 @@
       async openEditor(id) {
         this.view = 'editor';
         this.id = id;
+        this.previewPageIndex = 0;
+        this.previewNav = null;
         this.errors = {};
         this.confirmingDelete = false;
         this.exportResult = null;
@@ -312,6 +317,30 @@
         if (!box || !f) return;
         const maxHeight = Math.max(360, window.innerHeight - 220);
         this.previewScale = Math.min(1, box.clientWidth / f.ancho, maxHeight / f.alto);
+      },
+
+      // El iframe mide una página y no tiene scroll: al cargar se cuentan sus páginas y se lleva a la elegida.
+      onPreviewLoad() {
+        let pages = [];
+        try {
+          const doc = this.$refs.previewFrame.contentDocument;
+          if (doc) pages = Array.from(doc.querySelectorAll('.pagina'));
+        } catch (e) { /* about:blank u otro origen: sin páginas */ }
+        this.previewPages = {
+          kinds: pages.map((p) => (p.classList.contains('portada') ? 'portada' : 'casa')),
+          tops: pages.map((p) => p.offsetTop),
+        };
+        this.showPreviewPage(this.previewPageIndex);
+      },
+
+      showPreviewPage(index) {
+        const nav = window.previewPage(this.previewPages.kinds, this.previewPages.tops, index);
+        this.previewNav = nav;
+        this.previewPageIndex = nav ? nav.index : 0;
+        try {
+          const win = this.$refs.previewFrame.contentWindow;
+          if (win) win.scrollTo(0, nav ? nav.top : 0);
+        } catch (e) { /* sin documento todavía */ }
       },
 
       previewFrameStyle() {

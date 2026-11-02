@@ -1,25 +1,11 @@
+{# Banda de contacto al pie: el nombre y cada dato con el icono de su tipo. #}
 {% if contacto %}
-<div class="contacto">
+<div class="pie contacto">
 {% if contacto.nombre %}
   <span class="nombre">{{ contacto.nombre }}</span>
 {% endif %}
-{% if contacto.telefono %}
-  <span>Tel. {{ contacto.telefono }}</span>
-{% endif %}
-{% if contacto.whatsapp %}
-  <span>WhatsApp {{ contacto.whatsapp }}</span>
-{% endif %}
-{% if contacto.email %}
-  <span>{{ contacto.email }}</span>
-{% endif %}
-{% if contacto.web %}
-  <span>{{ contacto.web }}</span>
-{% endif %}
-{% if contacto.instagram %}
-  <span>Instagram {{ contacto.instagram }}</span>
-{% endif %}
-{% if contacto.facebook %}
-  <span>Facebook {{ contacto.facebook }}</span>
-{% endif %}
+{% for c in contacto.items %}
+  <span class="item {{ c.tipo }}">{% if c.icono_svg %}{{ c.icono_svg }}{% endif %}<span>{{ c.texto }}</span></span>
+{% endfor %}
 </div>
 {% endif %}

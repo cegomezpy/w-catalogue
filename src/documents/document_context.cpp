@@ -45,8 +45,8 @@ std::string capitalized(const std::string& s) {
     return out;
 }
 
-void add_datum(Json& list, const char* label, const std::string& value) {
-    list.push_back(Json{{"etiqueta", label}, {"valor", value}});
+void add_datum(Json& list, Json icon_svg, const char* label, const std::string& value) {
+    list.push_back(Json{{"etiqueta", label}, {"valor", value}, {"icono_svg", std::move(icon_svg)}});
 }
 
 Json optional_count(const Json& v) { return v.is_number() ? Json(std::to_string(v.get<std::int64_t>())) : Json(nullptr); }
@@ -78,8 +78,18 @@ std::string origin_dir(const std::string& origin) { return origin == "incluida" 
 
 DocumentContextBuilder::DocumentContextBuilder(DocumentService& documents, HouseService& houses,
                                                const SettingsService& settings, const FontLibrary& fonts,
-                                               fs::path photos_dir)
-    : documents_(documents), houses_(houses), settings_(settings), fonts_(fonts), photos_dir_(std::move(photos_dir)) {}
+                                               const IconLibrary& icons, fs::path photos_dir)
+    : documents_(documents),
+      houses_(houses),
+      settings_(settings),
+      fonts_(fonts),
+      icons_(icons),
+      photos_dir_(std::move(photos_dir)) {}
+
+Json DocumentContextBuilder::icon(const std::string& name) const {
+    std::string svg = icons_.svg(name);
+    return svg.empty() ? Json(nullptr) : Json(std::move(svg));
+}
 
 DocumentSnapshot DocumentContextBuilder::snapshot(std::int64_t document_id, RenderMode mode) const {
     const Json doc = documents_.get(document_id);
@@ -101,6 +111,7 @@ DocumentSnapshot DocumentContextBuilder::snapshot(std::int64_t document_id, Rend
 
         Json c;
         c["id"] = house["id"];
+        c["pagina"] = static_cast<int>(houses.size()) + 1;  // en el catálogo, tras la portada: "n / total"
         // el flyer puede tener título y descripción propios; en un catálogo valen los de la casa
         c["titulo"] = is_flyer ? doc["titulo_efectivo"] : house["titulo"];
         c["descripcion"] = is_flyer ? doc["descripcion_efectiva"] : house["descripcion"];
@@ -123,28 +134,33 @@ DocumentSnapshot DocumentContextBuilder::snapshot(std::int64_t document_id, Rend
         }
 
         Json data = Json::array();
-        if (house["cuartos"].is_number()) add_datum(data, "Cuartos", std::to_string(house["cuartos"].get<std::int64_t>()));
-        if (house["banos"].is_number()) add_datum(data, "Baños", std::to_string(house["banos"].get<std::int64_t>()));
+        auto count_text = [&](const char* key) { return std::to_string(house[key].get<std::int64_t>()); };
+        if (house["cuartos"].is_number()) add_datum(data, icon("bed-double"), "Cuartos", count_text("cuartos"));
+        if (house["banos"].is_number()) add_datum(data, icon("bath"), "Baños", count_text("banos"));
         if (house["comedores_independientes"].is_number()) {
-            add_datum(data, "Comedores", std::to_string(house["comedores_independientes"].get<std::int64_t>()));
+            add_datum(data, icon("utensils"), "Comedores", count_text("comedores_independientes"));
         }
-        if (house["niveles"].is_number()) add_datum(data, "Niveles", std::to_string(house["niveles"].get<std::int64_t>()));
+        if (house["niveles"].is_number()) add_datum(data, icon("layers"), "Niveles", count_text("niveles"));
         if (house["area_construida_m2"].is_number()) {
-            add_datum(data, "Área construida", format_number(house["area_construida_m2"].get<double>()) + " m²");
+            add_datum(data, icon("ruler"), "Área construida",
+                      format_number(house["area_construida_m2"].get<double>()) + " m²");
         }
         if (house["area_terreno_m2"].is_number()) {
-            add_datum(data, "Terreno", format_number(house["area_terreno_m2"].get<double>()) + " m²");
+            add_datum(data, icon("land-plot"), "Terreno", format_number(house["area_terreno_m2"].get<double>()) + " m²");
         }
         c["datos"] = data;
         c["cuartos"] = optional_count(house["cuartos"]);
         c["banos"] = optional_count(house["banos"]);
         c["ubicacion"] = location_context(house);
+        c["ubicacion"]["icono_svg"] = icon("map-pin");
 
         Json badges = Json::array();
         for (const Json& b : house["badges"]) {
-            badges.push_back(Json{{"texto", b["texto"]}, {"rol", b["rol"]}, {"icono", b["icono"]}});
+            const std::string icon_name = b["icono"].is_string() ? b["icono"].get<std::string>() : "";
+            badges.push_back(Json{{"texto", b["texto"]}, {"rol", b["rol"]}, {"icono", b["icono"]}, {"icono_svg", icon(icon_name)}});
         }
         c["badges"] = badges;
+        c["badges_total"] = badges.size();
         c["badges_restantes"] = 0;
 
         Json photos = Json::array();
@@ -193,15 +209,18 @@ DocumentSnapshot DocumentContextBuilder::snapshot(std::int64_t document_id, Rend
         }
     }
 
-    // contacto: solo si hay algún dato
-    Json contact = {{"nombre", settings_.value("contacto.nombre")},
-                    {"telefono", settings_.value("contacto.telefono")},
-                    {"whatsapp", settings_.value("contacto.whatsapp")},
-                    {"email", settings_.value("contacto.email")},
-                    {"web", settings_.value("contacto.web")},
-                    {"instagram", settings_.value("contacto.instagram")},
-                    {"facebook", settings_.value("contacto.facebook")}};
-    const bool has_contact = std::any_of(contact.begin(), contact.end(), [](const Json& v) { return !v.get<std::string>().empty(); });
+    // contacto: solo si hay algún dato. Cada elemento lleva el icono de su tipo y solo el valor, sin prefijo.
+    const std::string contact_name = settings_.value("contacto.nombre");
+    Json contact_items = Json::array();
+    const std::pair<const char*, const char*> contact_types[] = {{"telefono", "phone"}, {"whatsapp", "message-circle"},
+                                                                 {"email", "mail"},     {"web", "globe"},
+                                                                 {"instagram", "at-sign"}, {"facebook", "thumbs-up"}};
+    for (const auto& [type, icon_name] : contact_types) {
+        const std::string value = settings_.value(std::string("contacto.") + type);
+        if (!value.empty()) contact_items.push_back(Json{{"tipo", type}, {"texto", value}, {"icono_svg", icon(icon_name)}});
+    }
+    const bool has_contact = !contact_name.empty() || !contact_items.empty();
+    const Json contact = {{"nombre", contact_name.empty() ? Json(nullptr) : Json(contact_name)}, {"items", contact_items}};
 
     // tema: en la exportación las fuentes van junto al HTML
     std::string theme_css;
@@ -220,6 +239,7 @@ DocumentSnapshot DocumentContextBuilder::snapshot(std::int64_t document_id, Rend
                                             {"es_flyer", is_flyer},
                                             {"es_catalogo", !is_flyer},
                                             {"casas_texto", houses.size() == 1 ? "1 propiedad" : std::to_string(houses.size()) + " propiedades"},
+                                            {"total_casas", houses.size()},
                                             {"titulo", doc["titulo_efectivo"]},
                                             {"descripcion", doc["descripcion_efectiva"].get<std::string>().empty()
                                                                 ? Json(nullptr)

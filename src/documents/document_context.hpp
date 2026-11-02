@@ -6,6 +6,7 @@
 
 #include "documents/document_service.hpp"
 #include "documents/formats.hpp"
+#include "documents/icon_library.hpp"
 #include "fonts/font_library.hpp"
 #include "houses/house_service.hpp"
 #include "settings/settings_service.hpp"
@@ -35,24 +36,29 @@ struct DocumentSnapshot {
 };
 
 // Construye el contexto de las plantillas. Toda la lógica de "qué mostrar" (textos por defecto, recorte
-// de descripciones, resolución del precio) vive aquí; las plantillas solo deciden dónde y cómo.
+// de descripciones, resolución del precio, iconos) vive aquí; las plantillas solo deciden dónde y cómo.
+// Los iconos van como SVG en línea en claves *_svg (null si no hay): ubicación, datos, badges y contacto.
 class DocumentContextBuilder {
 public:
     DocumentContextBuilder(DocumentService& documents, HouseService& houses, const SettingsService& settings,
-                           const FontLibrary& fonts, std::filesystem::path photos_dir);
+                           const FontLibrary& fonts, const IconLibrary& icons, std::filesystem::path photos_dir);
 
     // NotFoundError si el documento no existe; ValidationFailed si un catálogo no tiene casas
     // (en vista previa se permite, para poder editarlo).
     DocumentSnapshot snapshot(std::int64_t document_id, RenderMode mode) const;
 
-    // Copia de la instantánea para un formato: `formato` y los badges recortados a `max_badges`.
+    // Copia de la instantánea para un formato: `formato` y los badges recortados a `max_badges`
+    // (`badges_restantes` cuenta los recortados; `badges_total`, todos).
     static Json for_format(const Json& snapshot_context, const DocFormat& format);
 
 private:
+    Json icon(const std::string& name) const;
+
     DocumentService& documents_;
     HouseService& houses_;
     const SettingsService& settings_;
     const FontLibrary& fonts_;
+    const IconLibrary& icons_;
     std::filesystem::path photos_dir_;
 };
 

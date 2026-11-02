@@ -50,6 +50,22 @@ TEST_CASE("Inja renderiza if, for e include") {
     CHECK(html == "<h1>Casa en Miramar</h1><ul><li>Año</li><li>Bañera</li></ul>");
 }
 
+TEST_CASE("plantillas: el texto se escapa salvo los iconos *_svg, a cualquier profundidad") {
+    TempDir t("wc_tpl_svg");
+    t.write("pagina.html",
+            "{% for b in casa.badges %}<b>{% if b.icono_svg %}{{ b.icono_svg }}{% endif %}{{ b.texto }}</b>{% endfor %}"
+            "<i>{{ casa.titulo_svg_no }}</i>");
+    TemplateEngine engine(t.path);
+    const std::string icon = "<svg class=\"icono\" aria-hidden=\"true\"><path d=\"M1 1\"/></svg>";
+    nlohmann::json data = {{"casa", {{"titulo_svg_no", "<script>alert(1)</script>"},
+                                     {"badges", nlohmann::json::array({{{"texto", "<script>x</script>"}, {"icono_svg", icon}},
+                                                                       {{"texto", "Sin icono"}, {"icono_svg", nullptr}},
+                                                                       {{"texto", "Vacío"}, {"icono_svg", ""}}})}}}};
+    const std::string html = engine.render("pagina.html", data);
+    CHECK(html == "<b>" + icon + "&lt;script&gt;x&lt;/script&gt;</b><b>Sin icono</b><b>Vacío</b>"
+                  "<i>&lt;script&gt;alert(1)&lt;/script&gt;</i>");
+}
+
 TEST_CASE("formatos: templates/formatos.json define los tres formatos") {
     const FormatCatalog cat = FormatCatalog::load(fs::path(WCATALOG_SOURCE_DIR) / "templates" / "formatos.json");
     REQUIRE(cat.all().size() == 3);

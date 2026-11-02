@@ -1,10 +1,14 @@
+{# El "+N" está siempre, oculto si no sobra ninguno: el script de encaje de _fin.html puede ocultar más badges
+   y lo recalcula con data-total. #}
 {% if casa.badges %}
-<div class="badges">
+<div class="badges" data-total="{{ casa.badges_total }}">
 {% for b in casa.badges %}
-  <span class="badge {{ b.rol }}">{{ b.texto }}</span>
+  <span class="badge {{ b.rol }}">{% if b.icono_svg %}{{ b.icono_svg }}{% endif %}<span class="texto-badge">{{ b.texto }}</span></span>
 {% endfor %}
 {% if casa.badges_restantes %}
   <span class="badge mas">+{{ casa.badges_restantes }}</span>
+{% else %}
+  <span class="badge mas" hidden>+0</span>
 {% endif %}
 </div>
 {% endif %}

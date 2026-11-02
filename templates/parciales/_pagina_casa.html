@@ -1,0 +1,15 @@
+{# Página de una casa (flyer y catálogo): una rejilla con áreas fotos, cabecera, datos, badges, texto y pie
+   (ver base.css). Las etiquetas, el precio y la cabecera del catálogo se colocan sobre el área de fotos. #}
+<section class="pagina casa" style="width: {{ formato.ancho }}px; height: {{ formato.alto }}px; --lineas: {{ formato.lineas_descripcion }}" data-lineas="{{ formato.lineas_descripcion }}">
+{% include "_fotos.html" %}
+{% include "_etiquetas.html" %}
+{% include "_precio.html" %}
+{% if documento.es_catalogo %}
+{% include "_cabecera_catalogo.html" %}
+{% endif %}
+{% include "_cabecera.html" %}
+{% include "_datos.html" %}
+{% include "_badges.html" %}
+{% include "_descripcion.html" %}
+{% include "_contacto.html" %}
+</section>

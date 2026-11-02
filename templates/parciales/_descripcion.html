@@ -1,0 +1,10 @@
+{# La completa en el flyer y la corta en el catálogo; el script de encaje la acorta por líneas si no cabe. #}
+{% if documento.es_flyer %}
+{% if casa.descripcion %}
+<div class="texto"><p class="descripcion">{{ casa.descripcion }}</p></div>
+{% endif %}
+{% else %}
+{% if casa.descripcion_corta %}
+<div class="texto"><p class="descripcion">{{ casa.descripcion_corta }}</p></div>
+{% endif %}
+{% endif %}

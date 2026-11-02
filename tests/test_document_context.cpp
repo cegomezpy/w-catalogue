@@ -1,5 +1,7 @@
 #include "doctest.h"
 
+#include <map>
+
 #include "document_env.hpp"
 #include "documents/document_text.hpp"
 
@@ -97,10 +99,66 @@ TEST_CASE("contexto: ubicacion, mapa y datos fijos") {
     CHECK(c["ubicacion"]["mapa_url"] == "https://www.google.com/maps?q=23.1136,-82.3666");
     CHECK(c["ubicacion"]["coordenadas_texto"] == "23.1136, -82.3666");
     REQUIRE(c["datos"].size() == 4);
-    CHECK(c["datos"][0] == Json{{"etiqueta", "Cuartos"}, {"valor", "3"}});
-    CHECK(c["datos"][1] == Json{{"etiqueta", "Ba\xC3\xB1os"}, {"valor", "2"}});
+    CHECK(c["datos"][0]["etiqueta"] == "Cuartos");
+    CHECK(c["datos"][0]["valor"] == "3");
+    CHECK(c["datos"][1]["etiqueta"] == "Ba\xC3\xB1os");
+    CHECK(c["datos"][1]["valor"] == "2");
     CHECK(c["datos"][2]["valor"] == "120 m\xC2\xB2");
     CHECK(c["datos"][3]["valor"] == "250.5 m\xC2\xB2");
+    CHECK(c["ubicacion"]["icono_svg"] == e.icons.svg("map-pin"));
+}
+
+TEST_CASE("contexto: cada dato clave lleva el icono de su tipo") {
+    DocEnv e("wc_ctx_data_icons");
+    const auto h = e.houses->create(Json{{"titulo", "Casa"},
+                                         {"cuartos", 3},
+                                         {"banos", 2},
+                                         {"comedores_independientes", 1},
+                                         {"niveles", 2},
+                                         {"area_construida_m2", 120},
+                                         {"area_terreno_m2", 250}})["id"].get<std::int64_t>();
+    const Json data = snapshot_for(e, flyer_of(e, h))["casas"][0]["datos"];
+    REQUIRE(data.size() == 6);
+    const char* icons[] = {"bed-double", "bath", "utensils", "layers", "ruler", "land-plot"};
+    for (std::size_t i = 0; i < 6; ++i) {
+        INFO(data[i]["etiqueta"]);
+        REQUIRE(data[i]["icono_svg"].is_string());
+        CHECK(data[i]["icono_svg"] == e.icons.svg(icons[i]));
+        CHECK(data[i]["icono_svg"].get<std::string>().rfind("<svg class=\"icono\"", 0) == 0);
+    }
+}
+
+TEST_CASE("contexto: badges con su icono, o null si la caracteristica no tiene") {
+    DocEnv e("wc_ctx_badge_icons");
+    Feature pool = e.features->create(Json{{"etiqueta", "Piscina"}, {"categoria", "espacios"}, {"tipo", "bool"},
+                                           {"icono", "waves-ladder"}, {"badge", Json{{"visible", true}, {"rol", "primario"}}}});
+    Feature plain = e.features->create(Json{{"etiqueta", "Esquina"}, {"categoria", "otra"}, {"tipo", "bool"},
+                                            {"badge", Json{{"visible", true}, {"rol", "terciario"}}}});
+    Feature missing = e.features->create(Json{{"etiqueta", "Mirador"}, {"categoria", "otra"}, {"tipo", "bool"},
+                                              {"icono", "no-existe"}, {"badge", Json{{"visible", true}, {"rol", "secundario"}}}});
+    const auto h = e.houses->create(Json{{"titulo", "Casa"},
+                                         {"caracteristicas", Json::array({Json{{"caracteristica_id", pool.id}, {"valor", true}},
+                                                                          Json{{"caracteristica_id", plain.id}, {"valor", true}},
+                                                                          Json{{"caracteristica_id", missing.id}, {"valor", true}}})}})["id"]
+                       .get<std::int64_t>();
+    const Json badges = snapshot_for(e, flyer_of(e, h))["casas"][0]["badges"];
+    std::map<std::string, Json> by_text;
+    for (const Json& b : badges) by_text[b["texto"].get<std::string>()] = b;
+    REQUIRE(by_text.size() == 3);
+    CHECK(by_text["Piscina"]["icono_svg"] == e.icons.svg("waves-ladder"));
+    CHECK(by_text["Esquina"]["icono_svg"].is_null());
+    CHECK(by_text["Mirador"]["icono_svg"].is_null());
+}
+
+TEST_CASE("contexto: numero de pagina de cada casa y total de casas") {
+    DocEnv e("wc_ctx_pages");
+    const auto a = e.house("A"), b = e.house("B"), c = e.house("C"), d = e.house("D");
+    Json cat = e.catalog("Cat", {c, a, d, b});
+    const Json ctx = snapshot_for(e, cat["id"].get<std::int64_t>());
+    CHECK(ctx["documento"]["total_casas"] == 4);
+    REQUIRE(ctx["casas"].size() == 4);
+    for (int i = 0; i < 4; ++i) CHECK(ctx["casas"][i]["pagina"] == i + 1);
+    CHECK(ctx["casas"][1]["titulo"] == "A");
 }
 
 TEST_CASE("contexto: 14 badges con un maximo de 8 muestran 8 y un resto de 6") {
@@ -119,6 +177,7 @@ TEST_CASE("contexto: 14 badges con un maximo de 8 muestran 8 y un resto de 6") {
     const Json ig = snapshot_for(e, id, "instagram-4x5");
     CHECK(ig["casas"][0]["badges"].size() == 8);
     CHECK(ig["casas"][0]["badges_restantes"] == 6);
+    CHECK(ig["casas"][0]["badges_total"] == 14);
     CHECK(ig["casas"][0]["badges"][0]["texto"] == "Extra 0");
 
     const Json ls = snapshot_for(e, id, "landscape-16x9");  // admite 10
@@ -160,9 +219,39 @@ TEST_CASE("contexto: contacto solo si hay algun dato") {
     CHECK(snapshot_for(e, id)["contacto"].is_null());
     e.settings->update(Json{{"contacto", Json{{"telefono", "+53 5555 5555"}, {"nombre", "Ana"}}}});
     const Json c = snapshot_for(e, id)["contacto"];
-    CHECK(c["telefono"] == "+53 5555 5555");
     CHECK(c["nombre"] == "Ana");
-    CHECK(c["email"] == "");
+    REQUIRE(c["items"].size() == 1);
+    CHECK(c["items"][0]["tipo"] == "telefono");
+    CHECK(c["items"][0]["texto"] == "+53 5555 5555");
+    CHECK(c["items"][0]["icono_svg"] == e.icons.svg("phone"));
+    CHECK_FALSE(c.contains("telefono"));
+
+    // solo el nombre también cuenta como contacto
+    e.settings->update(Json{{"contacto", Json{{"telefono", ""}}}});
+    const Json only_name = snapshot_for(e, id)["contacto"];
+    CHECK(only_name["nombre"] == "Ana");
+    CHECK(only_name["items"].empty());
+}
+
+TEST_CASE("contexto: el contacto conserva el orden y cada tipo lleva su icono") {
+    DocEnv e("wc_ctx_contact_items");
+    e.settings->update(Json{{"contacto", Json{{"facebook", "LIH Inmobiliaria"}, {"telefono", "53446901"},
+                                              {"instagram", "@lih"}, {"whatsapp", "wa.me/5353446901"},
+                                              {"web", "lih.example"}, {"email", "ana@lih.example"}}}});
+    const Json c = snapshot_for(e, flyer_of(e, e.house("Casa")))["contacto"];
+    CHECK(c["nombre"].is_null());
+    REQUIRE(c["items"].size() == 6);
+    const std::pair<const char*, const char*> expected[] = {{"telefono", "phone"}, {"whatsapp", "message-circle"},
+                                                            {"email", "mail"},     {"web", "globe"},
+                                                            {"instagram", "at-sign"}, {"facebook", "thumbs-up"}};
+    for (std::size_t i = 0; i < 6; ++i) {
+        INFO(expected[i].first);
+        CHECK(c["items"][i]["tipo"] == expected[i].first);
+        REQUIRE(c["items"][i]["icono_svg"].is_string());
+        CHECK(c["items"][i]["icono_svg"] == e.icons.svg(expected[i].second));
+    }
+    CHECK(c["items"][0]["texto"] == "53446901");
+    CHECK(c["items"][5]["texto"] == "LIH Inmobiliaria");
 }
 
 TEST_CASE("contexto: fotos con src segun el modo, limite por casa y activos a copiar") {

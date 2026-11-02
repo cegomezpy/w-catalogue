@@ -36,6 +36,9 @@ struct ValueError : std::runtime_error {
 
 bool is_option_type(const std::string& type);
 
+// Nombre de icono válido: solo [a-z0-9-] y como mucho 40 caracteres. El vacío es válido (sin icono).
+bool icon_name_ok(const std::string& name);
+
 // Valida el valor recibido por la API y lo serializa para guardarlo:
 //   bool -> "1"/"0"; numero -> decimal en texto; texto -> texto; opcion -> la opción;
 //   multiopcion -> arreglo JSON.

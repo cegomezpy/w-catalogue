@@ -36,11 +36,6 @@ bool one_of(const std::string& v, std::initializer_list<const char*> allowed) {
     return false;
 }
 
-bool icon_name_ok(const std::string& s) {
-    if (s.size() > 40) return false;
-    return std::all_of(s.begin(), s.end(), [](unsigned char c) { return std::islower(c) || std::isdigit(c) || c == '-'; });
-}
-
 }  // namespace
 
 FeatureService::FeatureService(Database& db) : db_(db) {}

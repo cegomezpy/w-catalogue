@@ -1,0 +1,10 @@
+{% if casa.operacion_texto or casa.estado_texto %}
+<div class="etiquetas">
+{% if casa.operacion_texto %}
+  <span class="etiqueta">{{ casa.operacion_texto }}</span>
+{% endif %}
+{% if casa.estado_texto %}
+  <span class="etiqueta estado">{{ casa.estado_texto }}</span>
+{% endif %}
+</div>
+{% endif %}

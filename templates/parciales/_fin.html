@@ -1,2 +1,91 @@
+<script>
+/* Encaje. El título se ve siempre completo: si no cabe en sus líneas, se reduce su tamaño (hasta el 60 %) y, si
+   aun así no cabe, gana líneas. Después, si el contenido de la página no cabe, primero acorta la descripción por
+   líneas completas (hasta 2) y luego oculta badges desde el final, resumidos en "+N"; solo si aun así no cabe,
+   oculta la descripción. El precio, los datos y el pie no se tocan.
+   Las fuentes: la primera medida, nada más leer este script, obliga a maquetar y así las fuentes se piden antes
+   de `load`, que espera a que lleguen; en `load` se encaja con las métricas reales y Edge imprime el PDF después.
+   Se repite si terminan de cargar más fuentes, si cambia el tamaño y al imprimir. */
+(function () {
+  function sobra(el) { return !!el && !el.hidden && el.scrollHeight > el.clientHeight + 1; }
+  function texto(p) { return p.querySelector(':scope > .texto, :scope > .panel > .texto'); }
+  // la página, o un área con recorte propio (la descripción y los badges, que tienen un alto máximo de respaldo)
+  function desborda(p) {
+    return p.scrollHeight > p.clientHeight + 1 || sobra(texto(p)) || sobra(p.querySelector(':scope > .badges'));
+  }
+  function resto(p, visibles) {
+    var b = p.querySelector(':scope > .badges'), mas = b && b.querySelector('.badge.mas');
+    if (!mas) return;
+    var n = Number(b.getAttribute('data-total')) - visibles;
+    mas.textContent = '+' + n;
+    mas.hidden = n <= 0;
+  }
+  // Título cortado: le falta al menos media línea. Los rasgos de algunas fuentes (Playfair Display) sobresalen de
+  // su línea y también cuentan en scrollHeight, aunque el título quepa entero.
+  function cortado(h) { return h.scrollHeight - h.clientHeight > parseFloat(getComputedStyle(h).fontSize) / 2; }
+  function encajarTitulo(p) {
+    var h = p.querySelector(':scope > .cabecera > .titulo, :scope > .panel > .titulo');
+    p.style.removeProperty('--titulo-escala');
+    p.style.removeProperty('--titulo-lineas');
+    if (!h) return;
+    var lineas = Number(getComputedStyle(p).getPropertyValue('--titulo-lineas')) || 2, escala = 100;
+    while (cortado(h) && escala > 60) p.style.setProperty('--titulo-escala', (escala -= 5) / 100);
+    while (cortado(h) && lineas < 10) p.style.setProperty('--titulo-lineas', ++lineas);
+  }
+  function encajar(p) {
+    encajarTitulo(p);
+    var max = Number(p.getAttribute('data-lineas')) || 6, lineas = max;
+    var t = texto(p);
+    var badges = p.querySelectorAll(':scope > .badges > .badge:not(.mas)');
+    var visibles = badges.length, i;
+    p.style.setProperty('--lineas', lineas);
+    if (t) t.hidden = false;
+    for (i = 0; i < badges.length; i++) badges[i].hidden = false;
+    resto(p, visibles);
+    while (t && lineas > 2 && desborda(p)) p.style.setProperty('--lineas', --lineas);
+    while (visibles > 0 && desborda(p)) {
+      badges[--visibles].hidden = true;
+      resto(p, visibles);
+    }
+    if (t && desborda(p)) {
+      t.hidden = true;
+      // sin la descripción puede volver a caber algún badge
+      while (visibles < badges.length) {
+        badges[visibles++].hidden = false;
+        resto(p, visibles);
+        if (desborda(p)) {
+          badges[--visibles].hidden = true;
+          resto(p, visibles);
+          break;
+        }
+      }
+      return;
+    }
+    // quitar badges puede dejar sitio para alguna línea más
+    while (t && lineas < max) {
+      p.style.setProperty('--lineas', ++lineas);
+      if (desborda(p)) {
+        p.style.setProperty('--lineas', --lineas);
+        break;
+      }
+    }
+  }
+  function encajarTodo() {
+    // se mide al tamaño real, el del PDF: el HTML exportado se ve en pantalla con zoom
+    var s = document.body.style, escala = s.getPropertyValue('--escala');
+    s.setProperty('--escala', 1);
+    document.documentElement.classList.add('encajado');  // sin el tope de respaldo de los badges
+    var paginas = document.querySelectorAll('.pagina');
+    for (var i = 0; i < paginas.length; i++) encajar(paginas[i]);
+    if (escala) s.setProperty('--escala', escala);
+    else s.removeProperty('--escala');
+  }
+  encajarTodo();
+  window.addEventListener('load', encajarTodo);
+  window.addEventListener('resize', encajarTodo);
+  window.addEventListener('beforeprint', encajarTodo);
+  if (document.fonts) document.fonts.addEventListener('loadingdone', encajarTodo);
+})();
+</script>
 </body>
 </html>
