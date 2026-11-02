@@ -1,6 +1,15 @@
 # Proposal
 
 > **Estado: BORRADOR / BACKLOG.** Este change solo guarda el trabajo pospuesto para la fase de diseño. Todavía no tiene specs, design ni tasks. Se completa cuando terminen los 5 changes fundacionales, y entonces probablemente se divida en varios changes más pequeños.
+>
+> **Repartido el 2026-10-20** en estos changes, a aplicar en este orden:
+> 1. `fix-document-export`: PDF desde la app y HTML exportado sin maquetar.
+> 2. `add-theme-contrast`: sustituye el punto "Revisión de contraste".
+> 3. `redesign-document-templates`: sustituye "Diseño visual definitivo de las plantillas", salvo "varias casas por página".
+> 4. `add-document-photo-layouts`: elección de distribución y fotos por casa.
+> 5. `add-document-designs` (borrador, de los últimos): diseños predefinidos, diseñador custom y varias casas por página.
+>
+> Lo demás de esta lista sigue pendiente aquí.
 
 ## Why
 
