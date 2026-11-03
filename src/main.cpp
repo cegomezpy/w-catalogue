@@ -119,7 +119,8 @@ int run() {
     // Documentos: formatos y plantillas se leen de templates/ (editables sin recompilar)
     const std::filesystem::path templates_dir = resolve_templates_dir(paths.exe_dir);
     const FormatCatalog formats = FormatCatalog::load(templates_dir / "formatos.json");
-    DocumentService documents(*db, formats, DocumentPaths{paths.documents_dir, paths.tmp_dir});
+    const DistributionCatalog distributions = DistributionCatalog::load(templates_dir / "distribuciones.json");
+    DocumentService documents(*db, formats, distributions, DocumentPaths{paths.documents_dir, paths.tmp_dir});
     documents.cleanup_tmp();
     TemplateEngine template_engine(templates_dir);
     DocumentRenderer renderer(template_engine);
@@ -128,6 +129,7 @@ int run() {
     EdgePdfGenerator pdf_generator;
     DocumentExporter exporter(context_builder, renderer, documents, formats, paths.outputs_dir, pdf_generator);
     register_format_routes(server.raw(), formats);
+    register_distribution_routes(server.raw(), distributions);
     register_document_routes(server.raw(), documents);
     register_render_routes(server.raw(), context_builder, renderer, formats);
     register_export_routes(server.raw(), exporter);

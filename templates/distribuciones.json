@@ -1,0 +1,7 @@
+[
+  {"id": "una", "nombre": "Una foto", "huecos": 1},
+  {"id": "principal-1", "nombre": "Principal + 1", "huecos": 2},
+  {"id": "principal-2", "nombre": "Principal + 2", "huecos": 3},
+  {"id": "principal-3", "nombre": "Principal + 3 en tira", "huecos": 4},
+  {"id": "mosaico-4", "nombre": "Mosaico de 4", "huecos": 4}
+]

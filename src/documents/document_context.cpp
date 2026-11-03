@@ -102,7 +102,6 @@ DocumentSnapshot DocumentContextBuilder::snapshot(std::int64_t document_id, Rend
     DocumentSnapshot snap;
     std::vector<Json> full_houses;  // para ubicar la foto de portada
     Json houses = Json::array();
-    const std::size_t photo_limit = is_flyer ? kFlyerPhotosPerHouse : kCatalogPhotosPerHouse;
     const std::string currency_default = settings_.value("general.moneda");
 
     for (const Json& ref : doc["casas"]) {
@@ -163,9 +162,14 @@ DocumentSnapshot DocumentContextBuilder::snapshot(std::int64_t document_id, Rend
         c["badges_total"] = badges.size();
         c["badges_restantes"] = 0;
 
+        // solo las fotos de los huecos (ya resueltas por el servicio): ni se muestran ni se copian las demás
         Json photos = Json::array();
-        for (const Json& p : house["fotos"]) {
-            if (photos.size() >= photo_limit) break;
+        const Json& effective = ref["fotos_efectivas"];
+        for (const Json& slot : effective["fotos"]) {
+            const auto found = std::find_if(house["fotos"].begin(), house["fotos"].end(),
+                                            [&](const Json& f) { return f["id"] == slot["id"]; });
+            if (found == house["fotos"].end()) continue;
+            const Json& p = *found;
             const std::int64_t pid = p["id"].get<std::int64_t>();
             std::string src = p["url_opt"].get<std::string>();
             if (exporting) {
@@ -177,6 +181,7 @@ DocumentSnapshot DocumentContextBuilder::snapshot(std::int64_t document_id, Rend
             photos.push_back(Json{{"src", src}, {"ancho", p["ancho"]}, {"alto", p["alto"]}, {"pie", p["pie"].get<std::string>().empty() ? Json(nullptr) : p["pie"]}});
         }
         c["fotos"] = photos;
+        c["distribucion"] = effective["distribucion"];
         c["foto_principal"] = photos.empty() ? Json(nullptr) : photos[0];
         houses.push_back(std::move(c));
     }

@@ -79,8 +79,9 @@ struct DocumentService::Parsed {
     bool has_formats = false;
 };
 
-DocumentService::DocumentService(Database& db, const FormatCatalog& formats, DocumentPaths paths)
-    : db_(db), formats_(formats), paths_(std::move(paths)) {}
+DocumentService::DocumentService(Database& db, const FormatCatalog& formats, const DistributionCatalog& distributions,
+                                 DocumentPaths paths)
+    : db_(db), formats_(formats), distributions_(distributions), paths_(std::move(paths)) {}
 
 fs::path DocumentService::doc_dir(std::int64_t id) const { return paths_.documents_dir / std::to_string(id); }
 
@@ -189,20 +190,33 @@ DocumentService::Parsed DocumentService::parse(const Json& payload, bool creatin
     return p;
 }
 
+// Upsert y no borrar-e-insertar: las casas que siguen en el documento conservan su elección de fotos.
 void DocumentService::write_houses(std::int64_t doc_id, const Parsed& p) {
-    {
-        Statement del = db_.prepare("DELETE FROM documento_casa WHERE documento_id = ?");
-        del.bind(1, doc_id);
-        del.step();
-    }
-    Statement ins = db_.prepare(
-        "INSERT INTO documento_casa (documento_id, casa_id, orden, descripcion_corta) VALUES (?, ?, ?, ?)");
+    Statement up = db_.prepare(
+        "INSERT INTO documento_casa (documento_id, casa_id, orden, descripcion_corta) VALUES (?, ?, ?, ?) "
+        "ON CONFLICT (documento_id, casa_id) DO UPDATE SET orden = excluded.orden, "
+        "descripcion_corta = excluded.descripcion_corta");
     std::int64_t order = 0;
     for (const Parsed::Entry& e : p.houses) {
-        ins.reset();
-        ins.bind(1, doc_id).bind(2, e.house_id).bind(3, ++order);
-        bind_opt_text(ins, 4, e.short_description);
-        ins.step();
+        up.reset();
+        up.bind(1, doc_id).bind(2, e.house_id).bind(3, ++order);
+        bind_opt_text(up, 4, e.short_description);
+        up.step();
+    }
+    // las casas que ya no están salen del documento (con su elección)
+    Statement sel = db_.prepare("SELECT casa_id FROM documento_casa WHERE documento_id = ?");
+    sel.bind(1, doc_id);
+    std::vector<std::int64_t> gone;
+    while (sel.step()) {
+        const std::int64_t id = sel.column_int(0);
+        const bool kept = std::any_of(p.houses.begin(), p.houses.end(), [&](const Parsed::Entry& e) { return e.house_id == id; });
+        if (!kept) gone.push_back(id);
+    }
+    Statement del = db_.prepare("DELETE FROM documento_casa WHERE documento_id = ? AND casa_id = ?");
+    for (std::int64_t id : gone) {
+        del.reset();
+        del.bind(1, doc_id).bind(2, id);
+        del.step();
     }
 }
 
@@ -308,7 +322,8 @@ Json DocumentService::get(std::int64_t id) const {
     std::string first_title, first_description;
     {
         Statement st = db_.prepare(
-            "SELECT dc.casa_id, c.titulo, c.descripcion, dc.orden, dc.descripcion_corta FROM documento_casa dc "
+            "SELECT dc.casa_id, c.titulo, c.descripcion, dc.orden, dc.descripcion_corta, dc.distribucion, dc.fotos "
+            "FROM documento_casa dc "
             "JOIN casa c ON c.id = dc.casa_id WHERE dc.documento_id = ? ORDER BY dc.orden, dc.casa_id");
         st.bind(1, id);
         while (st.step()) {
@@ -318,14 +333,19 @@ Json DocumentService::get(std::int64_t id) const {
                 first_title = st.column_text(1);
                 first_description = description;
             }
+            Json chosen_ids = Json::parse(st.column_text(6), nullptr, false);
+            if (!chosen_ids.is_array()) chosen_ids = Json::array();
+            Json choice = {{"distribucion", st.is_null(5) ? Json(nullptr) : Json(st.column_text(5))}, {"fotos", chosen_ids}};
             houses.push_back(Json{{"casa_id", st.column_int(0)},
                                   {"titulo", st.column_text(1)},
                                   {"orden", st.column_int(3)},
                                   {"descripcion_corta", has_short ? Json(st.column_text(4)) : Json(nullptr)},
                                   {"descripcion_corta_efectiva",
-                                   has_short ? st.column_text(4) : make_short_description(description)}});
+                                   has_short ? st.column_text(4) : make_short_description(description)},
+                                  {"fotos_eleccion", choice}});
         }
     }
+    for (Json& h : houses) h["fotos_efectivas"] = effective_photos(h["casa_id"].get<std::int64_t>(), h["fotos_eleccion"]);
     doc["casas"] = houses;
 
     const bool is_flyer = doc["tipo"] == "flyer";
@@ -349,6 +369,85 @@ Json DocumentService::get(std::int64_t id) const {
         }
     }
     return doc;
+}
+
+std::vector<std::int64_t> DocumentService::house_photo_ids(std::int64_t house_id) const {
+    std::vector<std::int64_t> ids;
+    Statement st = db_.prepare("SELECT id FROM foto WHERE casa_id = ? ORDER BY orden, id");
+    st.bind(1, house_id);
+    while (st.step()) ids.push_back(st.column_int(0));
+    return ids;
+}
+
+// Lo que saldrá de verdad en la zona de fotos de la casa: {distribucion, fotos: [{id, url_min}]}.
+Json DocumentService::effective_photos(std::int64_t house_id, const Json& choice) const {
+    std::optional<std::string> dist;
+    if (choice["distribucion"].is_string()) dist = choice["distribucion"].get<std::string>();
+    std::vector<std::int64_t> chosen;
+    for (const Json& v : choice["fotos"]) {
+        if (v.is_number_integer()) chosen.push_back(v.get<std::int64_t>());
+    }
+    const ResolvedPhotoSlots r = resolve_photo_slots(dist, chosen, house_photo_ids(house_id), distributions_);
+    Json photos = Json::array();
+    for (std::int64_t pid : r.photos) {
+        photos.push_back(Json{{"id", pid},
+                              {"url_min", "/media/fotos/" + std::to_string(house_id) + "/" + std::to_string(pid) + "_min.jpg"}});
+    }
+    return Json{{"distribucion", r.distribution}, {"fotos", photos}};
+}
+
+Json DocumentService::set_house_photos(std::int64_t id, std::int64_t house_id, const Json& payload) {
+    {
+        Statement st = db_.prepare("SELECT 1 FROM documento_casa WHERE documento_id = ? AND casa_id = ?");
+        st.bind(1, id).bind(2, house_id);
+        if (!st.step()) {
+            type_of(id);  // NotFoundError si es el documento el que no existe
+            throw NotFoundError("La casa no pertenece al documento");
+        }
+    }
+    if (!payload.is_object()) throw ValidationFailed({{"", "Se esperaba un objeto JSON"}});
+
+    std::optional<std::string> dist;
+    Json ids = Json::array();
+    const Json& d = payload.contains("distribucion") ? payload["distribucion"] : Json(nullptr);
+    if (!d.is_null()) {
+        if (!d.is_string() || !distributions_.find(d.get<std::string>())) {
+            throw ValidationFailed({{"distribucion", "Distribución desconocida"}});
+        }
+        dist = d.get<std::string>();
+        const Json empty = Json::array();
+        const Json& photos = payload.contains("fotos") ? payload["fotos"] : empty;
+        if (!photos.is_array()) throw ValidationFailed({{"fotos", "Debe ser una lista de ids de foto"}});
+        if (photos.size() > static_cast<std::size_t>(distributions_.find(*dist)->slots)) {
+            throw ValidationFailed({{"fotos", "Hay más fotos que huecos en la distribución elegida"}});
+        }
+        const std::vector<std::int64_t> own = house_photo_ids(house_id);
+        std::set<std::int64_t> seen;
+        for (const Json& v : photos) {
+            if (!v.is_number_integer()) throw ValidationFailed({{"fotos", "Cada foto debe ser un id entero"}});
+            const std::int64_t pid = v.get<std::int64_t>();
+            if (std::find(own.begin(), own.end(), pid) == own.end()) {
+                throw ValidationFailed({{"fotos", "La foto " + std::to_string(pid) + " no pertenece a la casa"}});
+            }
+            if (!seen.insert(pid).second) throw ValidationFailed({{"fotos", "Una foto no puede ocupar dos huecos"}});
+            ids.push_back(pid);
+        }
+    }
+
+    Transaction tx(db_);
+    {
+        Statement up = db_.prepare("UPDATE documento_casa SET distribucion = ?, fotos = ? WHERE documento_id = ? AND casa_id = ?");
+        bind_opt_text(up, 1, dist);
+        up.bind(2, ids.dump()).bind(3, id).bind(4, house_id);
+        up.step();
+    }
+    {
+        Statement up = db_.prepare(std::string("UPDATE documento SET actualizado = ") + kNow + " WHERE id = ?");
+        up.bind(1, id);
+        up.step();
+    }
+    tx.commit();
+    return get(id);
 }
 
 Json DocumentService::list() const {

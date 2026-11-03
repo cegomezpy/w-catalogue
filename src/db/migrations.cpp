@@ -72,6 +72,9 @@ const std::vector<Migration>& app_migrations() {
          "  PRIMARY KEY (documento_id, casa_id)"
          ");"
          "CREATE INDEX idx_documento_casa_casa ON documento_casa (casa_id);"},
+        {6,
+         "ALTER TABLE documento_casa ADD COLUMN distribucion TEXT;"
+         "ALTER TABLE documento_casa ADD COLUMN fotos TEXT NOT NULL DEFAULT '[]';"},
     };
     return migrations;
 }

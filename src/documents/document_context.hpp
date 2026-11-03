@@ -24,10 +24,6 @@ struct AssetFile {
     std::string to;
 };
 
-// Fotos de cada casa que se incluyen en un documento (el resto no se copia ni se muestra).
-constexpr std::size_t kFlyerPhotosPerHouse = 5;
-constexpr std::size_t kCatalogPhotosPerHouse = 3;
-
 // Instantánea de un documento: todos los datos que muestran las plantillas, ya resueltos. Es válida para
 // cualquier formato (`for_format` la adapta) y no cambia aunque después cambien las casas o el tema.
 struct DocumentSnapshot {

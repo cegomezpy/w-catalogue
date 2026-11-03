@@ -254,7 +254,7 @@ TEST_CASE("contexto: el contacto conserva el orden y cada tipo lleva su icono") 
     CHECK(c["items"][5]["texto"] == "LIH Inmobiliaria");
 }
 
-TEST_CASE("contexto: fotos con src segun el modo, limite por casa y activos a copiar") {
+TEST_CASE("contexto: fotos con src segun el modo, solo las de los huecos y activos a copiar") {
     DocEnv e("wc_ctx_photos");
     const auto h = e.house("Casa");
     std::vector<std::int64_t> ids;
@@ -262,7 +262,8 @@ TEST_CASE("contexto: fotos con src segun el modo, limite por casa y activos a co
     const auto flyer = flyer_of(e, h);
 
     const Json preview = snapshot_for(e, flyer);
-    REQUIRE(preview["casas"][0]["fotos"].size() == kFlyerPhotosPerHouse);
+    REQUIRE(preview["casas"][0]["fotos"].size() == 4);  // automática: principal + 3 en tira
+    CHECK(preview["casas"][0]["distribucion"] == "principal-3");
     CHECK(preview["casas"][0]["fotos"][0]["src"] ==
           "/media/fotos/" + std::to_string(h) + "/" + std::to_string(ids[0]) + "_opt.jpg");
     CHECK(preview["casas"][0]["foto_principal"]["src"] == preview["casas"][0]["fotos"][0]["src"]);
@@ -281,12 +282,26 @@ TEST_CASE("contexto: fotos con src segun el modo, limite por casa y activos a co
         if (a.to.rfind("fotos/", 0) == 0) ++photo_assets;
         if (a.to.rfind("fuentes/", 0) == 0) ++font_assets;
     }
-    CHECK(photo_assets == static_cast<int>(kFlyerPhotosPerHouse));
+    CHECK(photo_assets == 4);
     CHECK(font_assets >= 2);  // titulos y texto
 
-    // en un catalogo se incluyen menos fotos por casa
+    // la elección de un flyer: "Principal + 2" sobre una casa de 7 fotos deja exactamente 3 en assets/fotos/
+    e.documents->set_house_photos(flyer, h, Json{{"distribucion", "principal-2"}, {"fotos", Json::array({ids[4], ids[0], ids[6]})}});
+    DocumentSnapshot chosen = e.builder->snapshot(flyer, RenderMode::Export);
+    REQUIRE(chosen.context["casas"][0]["fotos"].size() == 3);
+    CHECK(chosen.context["casas"][0]["fotos"][0]["src"] == "assets/fotos/" + std::to_string(ids[4]) + ".jpg");
+    CHECK(chosen.context["casas"][0]["foto_principal"]["src"] == chosen.context["casas"][0]["fotos"][0]["src"]);
+    std::vector<std::string> copied;
+    for (const AssetFile& a : chosen.assets) {
+        if (a.to.rfind("fotos/", 0) == 0) copied.push_back(a.to);
+    }
+    CHECK(copied.size() == 3);
+
+    // un catálogo con la misma casa no cambia: sigue en automática
     Json cat = e.catalog("Cat", {h});
-    CHECK(snapshot_for(e, cat["id"].get<std::int64_t>())["casas"][0]["fotos"].size() == kCatalogPhotosPerHouse);
+    const Json cat_ctx = snapshot_for(e, cat["id"].get<std::int64_t>());
+    CHECK(cat_ctx["casas"][0]["fotos"].size() == 4);
+    CHECK(cat_ctx["casas"][0]["fotos"][0]["src"].get<std::string>().find(std::to_string(ids[0]) + "_opt.jpg") != std::string::npos);
 }
 
 TEST_CASE("contexto: portada del catalogo en vista previa y exportacion") {

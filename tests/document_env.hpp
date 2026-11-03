@@ -32,6 +32,7 @@ struct DocEnv {
     std::unique_ptr<HouseService> houses;
     std::unique_ptr<PhotoService> photos;
     FormatCatalog formats;
+    DistributionCatalog distributions;
     std::unique_ptr<DocumentService> documents;
     std::unique_ptr<FontLibrary> fonts;
     IconLibrary icons{fs::path(WCATALOG_SOURCE_DIR) / "web" / "vendor" / "icons"};
@@ -39,7 +40,8 @@ struct DocEnv {
     TemplateEngine engine{fs::path(WCATALOG_SOURCE_DIR) / "templates"};
 
     explicit DocEnv(const char* name)
-        : formats(FormatCatalog::load(fs::path(WCATALOG_SOURCE_DIR) / "templates" / "formatos.json")) {
+        : formats(FormatCatalog::load(fs::path(WCATALOG_SOURCE_DIR) / "templates" / "formatos.json")),
+          distributions(DistributionCatalog::load(fs::path(WCATALOG_SOURCE_DIR) / "templates" / "distribuciones.json")) {
         dir = fs::temp_directory_path() / name;
         fs::remove_all(dir);
         fs::create_directories(dir / "fotos");
@@ -51,7 +53,7 @@ struct DocEnv {
         houses = std::make_unique<HouseService>(*db, *settings, *features);
         photos = std::make_unique<PhotoService>(*db, PhotoPaths{dir / "fotos", dir / "tmp"});
         houses->set_photo_service(photos.get());
-        documents = std::make_unique<DocumentService>(*db, formats, DocumentPaths{dir / "documentos", dir / "tmp"});
+        documents = std::make_unique<DocumentService>(*db, formats, distributions, DocumentPaths{dir / "documentos", dir / "tmp"});
         fonts = std::make_unique<FontLibrary>(
             *db, *settings, FontPaths{fs::path(WCATALOG_SOURCE_DIR) / "fonts", dir / "fuentes", dir / "tmp"});
         fonts->load_manifest();

@@ -1,11 +1,15 @@
-{# Zona de fotos: un .hueco por foto, repartidos según data-distribucion. Hoy solo "una": la foto principal o
-   el bloque neutro con los colores del tema. #}
-<div class="zona-fotos" data-distribucion="una">
+{# Zona de fotos: un .hueco por foto resuelta (casa.fotos, la principal primero), repartidos según
+   data-distribucion (las rejillas están en base.css). Sin fotos, el bloque neutro con los colores del tema. #}
+<div class="zona-fotos" data-distribucion="{{ casa.distribucion }}">
+{% if casa.fotos %}
+{% for foto in casa.fotos %}
   <div class="hueco">
-{% if casa.foto_principal %}
-    <img src="{{ casa.foto_principal.src }}" alt="">
-{% else %}
-    <div class="foto-neutra"></div>
-{% endif %}
+    <img src="{{ foto.src }}" alt="">
   </div>
+{% endfor %}
+{% else %}
+  <div class="hueco">
+    <div class="foto-neutra"></div>
+  </div>
+{% endif %}
 </div>

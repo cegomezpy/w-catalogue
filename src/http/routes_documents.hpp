@@ -9,6 +9,7 @@
 #include "documents/document_renderer.hpp"
 #include "documents/document_exporter.hpp"
 #include "documents/document_service.hpp"
+#include "documents/distributions.hpp"
 #include "documents/formats.hpp"
 
 namespace wcatalog {
@@ -16,6 +17,10 @@ namespace wcatalog {
 // GET /api/formatos
 void register_format_routes(httplib::Server& server, const FormatCatalog& formats);
 
+// GET /api/distribuciones
+void register_distribution_routes(httplib::Server& server, const DistributionCatalog& distributions);
+
+// PUT /api/documentos/{id}/casas/{casa_id}/fotos  {distribucion, fotos}: elección de fotos de una casa.
 // GET/POST /api/documentos, GET/PUT/DELETE /api/documentos/{id},
 // POST /api/documentos/{id}/portada (multipart "archivo", o JSON {foto_id}),
 // GET /api/casas/{id}/documentos, GET /media/documentos/{id}/portada_opt.jpg

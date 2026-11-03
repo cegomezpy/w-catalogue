@@ -112,7 +112,24 @@ a { color: inherit; }
   display: grid;
   background: var(--color-primario, #1f3a5f);
 }
+/* Distribuciones (templates/distribuciones.json). El hueco principal es siempre el primero del DOM; los
+   demás se reparten a su derecha, para no tapar el precio (abajo a la izquierda) ni las etiquetas (arriba). */
+.zona-fotos { gap: var(--sep-fotos, 6px); --col-principal: 3fr; }
+.formato-landscape-16x9 .zona-fotos { --col-principal: 2fr; }
 .zona-fotos[data-distribucion="una"] { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.zona-fotos[data-distribucion="principal-1"] { grid-template: minmax(0, 1fr) / minmax(0, 2fr) minmax(0, 1fr); }
+.zona-fotos[data-distribucion="principal-2"] {
+  grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 2fr) minmax(0, 1fr);
+}
+.zona-fotos[data-distribucion="principal-3"] {
+  grid-template: repeat(3, minmax(0, 1fr)) / minmax(0, var(--col-principal)) minmax(0, 1fr);
+}
+.zona-fotos[data-distribucion="mosaico-4"] { grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); }
+.zona-fotos[data-distribucion="principal-2"] .hueco:first-child { grid-row: 1 / 3; }
+.zona-fotos[data-distribucion="principal-3"] .hueco:first-child { grid-row: 1 / 4; }
+.formato-landscape-16x9 .zona-fotos[data-distribucion="principal-1"] {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
 .zona-fotos .hueco { position: relative; min-width: 0; min-height: 0; }
 .zona-fotos .hueco img, .zona-fotos .foto-neutra {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block;

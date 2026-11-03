@@ -114,6 +114,28 @@ TEST_CASE("catalogo: guarda las casas en el orden dado y permite reordenarlas") 
     CHECK(DocEnv::house_order(e.documents->get(id)) == std::vector<std::int64_t>{b, c, a});
 }
 
+TEST_CASE("catalogo: reordenar y guardar conserva la distribucion y las fotos elegidas de las casas que siguen") {
+    DocEnv e("wc_doc_cat_keep");
+    const auto a = e.house("A"), b = e.house("B"), c = e.house("C");
+    Json d = e.catalog("Casas", {a, b, c});
+    const auto id = d["id"].get<std::int64_t>();
+    e.db->exec("UPDATE documento_casa SET distribucion = 'principal-2', fotos = '[11,12,13]' WHERE documento_id = " +
+               std::to_string(id) + " AND casa_id = " + std::to_string(b));
+    e.documents->update(id, Json{{"titulo", "Casas"}, {"casas", DocEnv::casas({c, b})}});  // reordena y quita A
+    CHECK(DocEnv::house_order(e.documents->get(id)) == std::vector<std::int64_t>{c, b});
+    Statement st = e.db->prepare("SELECT casa_id, distribucion, fotos FROM documento_casa WHERE documento_id = ? ORDER BY orden");
+    st.bind(1, id);
+    REQUIRE(st.step());
+    CHECK(st.column_int(0) == c);
+    CHECK(st.is_null(1));
+    CHECK(st.column_text(2) == "[]");
+    REQUIRE(st.step());
+    CHECK(st.column_int(0) == b);
+    CHECK(st.column_text(1) == "principal-2");
+    CHECK(st.column_text(2) == "[11,12,13]");
+    CHECK_FALSE(st.step());
+}
+
 TEST_CASE("catalogo: titulo obligatorio, al menos una casa y sin repetidas") {
     DocEnv e("wc_doc_cat2");
     const auto a = e.house("A");
@@ -350,5 +372,59 @@ TEST_CASE("API de documentos: alta de flyer, catalogo sin casas (400), reordenac
 
     CHECK(cli.Delete("/api/documentos/" + std::to_string(cat_id))->status == 200);
     CHECK(cli.Delete("/api/documentos/" + std::to_string(cat_id))->status == 404);
+    server.stop();
+}
+
+TEST_CASE("API de fotos por casa: eleccion valida, errores y null que vacia la eleccion") {
+    DocEnv e("wc_doc_http_fotos");
+    fs::create_directories(e.dir / "web");
+    std::ofstream(e.dir / "web" / "index.html") << "<html></html>";
+    HttpServer server(e.dir / "web");
+    register_document_routes(server.raw(), *e.documents);
+    const int port = server.start();
+    httplib::Client cli("127.0.0.1", port);
+    auto put = [&](const std::string& p, const Json& b) { return cli.Put(p, b.dump(), "application/json"); };
+
+    const auto a = e.house("A"), other = e.house("Otra");
+    std::vector<std::int64_t> ph;
+    for (int i = 0; i < 6; ++i) ph.push_back(e.photo(a));
+    const auto foreign = e.photo(other);
+    const Json flyer = e.documents->create(Json{{"tipo", "flyer"}, {"casa_id", a}});
+    const std::string base = "/api/documentos/" + std::to_string(flyer["id"].get<std::int64_t>()) + "/casas/";
+    const std::string url = base + std::to_string(a) + "/fotos";
+
+    // sin elección: automática con las cuatro primeras
+    CHECK(flyer["casas"][0]["fotos_eleccion"]["distribucion"].is_null());
+    CHECK(flyer["casas"][0]["fotos_efectivas"]["distribucion"] == "principal-3");
+    CHECK(flyer["casas"][0]["fotos_efectivas"]["fotos"].size() == 4);
+
+    auto ok = put(url, Json{{"distribucion", "principal-2"}, {"fotos", Json::array({ph[3], ph[0], ph[5]})}});
+    REQUIRE(ok);
+    CHECK(ok->status == 200);
+    const Json doc = Json::parse(ok->body);
+    CHECK(doc["casas"][0]["fotos_eleccion"]["fotos"] == Json::array({ph[3], ph[0], ph[5]}));
+    const Json eff = doc["casas"][0]["fotos_efectivas"];
+    CHECK(eff["distribucion"] == "principal-2");
+    CHECK(eff["fotos"][0]["id"] == ph[3]);
+    CHECK(eff["fotos"][2]["id"] == ph[5]);
+    CHECK(eff["fotos"][0]["url_min"].get<std::string>().find("_min.jpg") != std::string::npos);
+
+    CHECK(put(base + std::to_string(other) + "/fotos", Json{{"distribucion", "una"}, {"fotos", Json::array()}})->status == 404);
+    CHECK(put("/api/documentos/999/casas/" + std::to_string(a) + "/fotos", Json{{"distribucion", nullptr}})->status == 404);
+    auto foreign_photo = put(url, Json{{"distribucion", "una"}, {"fotos", Json::array({foreign})}});
+    CHECK(foreign_photo->status == 400);
+    CHECK(Json::parse(foreign_photo->body)["error"]["fields"].contains("fotos"));
+    auto dup = put(url, Json{{"distribucion", "principal-1"}, {"fotos", Json::array({ph[0], ph[0]})}});
+    CHECK(dup->status == 400);
+    CHECK(Json::parse(dup->body)["error"]["fields"]["fotos"].get<std::string>().find("dos huecos") != std::string::npos);
+    CHECK(put(url, Json{{"distribucion", "una"}, {"fotos", Json::array({ph[0], ph[1]})}})->status == 400);
+    CHECK(put(url, Json{{"distribucion", "no-existe"}, {"fotos", Json::array()}})->status == 400);
+    // los rechazos no cambian lo guardado
+    CHECK(e.documents->get(flyer["id"].get<std::int64_t>())["casas"][0]["fotos_eleccion"]["distribucion"] == "principal-2");
+
+    auto reset = put(url, Json{{"distribucion", nullptr}, {"fotos", Json::array({ph[0]})}});
+    REQUIRE(reset);
+    CHECK(reset->status == 200);
+    CHECK(Json::parse(reset->body)["casas"][0]["fotos_eleccion"] == Json{{"distribucion", nullptr}, {"fotos", Json::array()}});
     server.stop();
 }

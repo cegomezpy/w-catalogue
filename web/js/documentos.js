@@ -34,6 +34,9 @@
       confirmingDelete: false,
       addHouseId: '',
       housePhotos: [], // [{casa_id, titulo, fotos: [{id, url_min}]}]
+      casaFotos: {}, // {casa_id: [fotos de la casa en su orden]}, para elegir la foto de cada hueco
+      distribuciones: [], // [{id, nombre, huecos}]
+      slotOpen: null, // null | {casa_id, slot}: hueco cuya tira de fotos está desplegada
       inherit: { titulo: '', descripcion: '' }, // lo que usa un flyer cuando deja vacío el título o la descripción
       formats: [],
       // vista previa
@@ -141,12 +144,15 @@
         this.exportResult = null;
         this.dirty = false;
         try {
-          const [doc, formats, houses] = await Promise.all([
+          const [doc, formats, houses, distribuciones] = await Promise.all([
             window.api.get('/documentos/' + id),
             window.api.get('/formatos'),
             window.api.get('/casas'),
+            window.api.get('/distribuciones'),
           ]);
           this.formats = formats;
+          this.distribuciones = distribuciones;
+          this.slotOpen = null;
           this.houses = houses;
           this.applyDoc(doc);
           if (!this.previewFormat || !formats.some((f) => f.id === this.previewFormat)) this.previewFormat = formats[0].id;
@@ -247,22 +253,82 @@
 
       // ---- portada ----
       async loadHousePhotos() {
+        const all = {};
         if (this.isFlyer()) {
           this.housePhotos = [];
           try {
             const h = await window.api.get('/casas/' + this.doc.casas[0].casa_id, { silent: true });
             this.inherit = { titulo: h.titulo, descripcion: h.descripcion };
+            all[this.doc.casas[0].casa_id] = h.fotos;
           } catch (e) { /* la casa pudo borrarse */ }
+          this.casaFotos = all;
           return;
         }
         const out = [];
         for (const c of this.doc.casas) {
           try {
             const h = await window.api.get('/casas/' + c.casa_id, { silent: true });
+            all[c.casa_id] = h.fotos;
             if (h.fotos.length) out.push({ casa_id: c.casa_id, titulo: h.titulo, fotos: h.fotos });
           } catch (e) { /* la casa pudo borrarse */ }
         }
         this.housePhotos = out;
+        this.casaFotos = all;
+      },
+
+      // ---- fotos de cada casa: distribución y foto de cada hueco ----
+      casaDoc(casaId) { return this.doc ? this.doc.casas.find((c) => c.casa_id === casaId) : null; },
+      distribucionNombre(id) {
+        const d = this.distribuciones.find((x) => x.id === id);
+        return d ? d.nombre : '';
+      },
+      effectiveIds(casaId) {
+        const c = this.casaDoc(casaId);
+        return c ? c.fotos_efectivas.fotos.map((p) => p.id) : [];
+      },
+      distribucionTexto(c) {
+        const chosen = c.fotos_eleccion.distribucion;
+        const eff = c.fotos_efectivas.distribucion;
+        if (chosen === null) return 'Automática: ' + this.distribucionNombre(eff);
+        if (chosen !== eff) return this.distribucionNombre(chosen) + ' necesita más fotos; se usa ' + this.distribucionNombre(eff);
+        return this.distribucionNombre(chosen);
+      },
+      async saveHousePhotos(casaId, distribucion, fotos) {
+        try {
+          const doc = await window.api.put('/documentos/' + this.id + '/casas/' + casaId + '/fotos', { distribucion, fotos });
+          this.doc = doc; // sin applyDoc: no se pisan los cambios sin guardar del formulario
+          this.refreshPreview();
+        } catch (e) { /* notificado por api.js */ }
+      },
+      async setDistribution(casaId, id) {
+        const c = this.casaDoc(casaId);
+        if (!c || c.fotos_eleccion.distribucion === id) return;
+        this.slotOpen = null;
+        if (id === null) return this.saveHousePhotos(casaId, null, []);
+        const slots = this.distribuciones.find((d) => d.id === id).huecos;
+        // al cambiar de esquema se conservan las fotos que ya se ven, en los primeros huecos
+        return this.saveHousePhotos(casaId, id, this.effectiveIds(casaId).slice(0, slots));
+      },
+      toggleSlot(casaId, slot) {
+        const same = this.slotOpen && this.slotOpen.casa_id === casaId && this.slotOpen.slot === slot;
+        this.slotOpen = same ? null : { casa_id: casaId, slot };
+      },
+      slotIsOpen(casaId, slot) {
+        return !!this.slotOpen && this.slotOpen.casa_id === casaId && this.slotOpen.slot === slot;
+      },
+      stripOpen(casaId) { return !!this.slotOpen && this.slotOpen.casa_id === casaId; },
+      photoUsedElsewhere(casaId, photoId) {
+        const ids = this.effectiveIds(casaId);
+        return ids.includes(photoId) && ids[this.slotOpen.slot] !== photoId;
+      },
+      async choosePhoto(casaId, photoId) {
+        if (!this.stripOpen(casaId) || this.photoUsedElsewhere(casaId, photoId)) return;
+        const c = this.casaDoc(casaId);
+        const ids = this.effectiveIds(casaId);
+        ids[this.slotOpen.slot] = photoId;
+        const dist = c.fotos_eleccion.distribucion !== null ? c.fotos_eleccion.distribucion : c.fotos_efectivas.distribucion;
+        this.slotOpen = null;
+        await this.saveHousePhotos(casaId, dist, ids);
       },
 
       coverPhotoId() {

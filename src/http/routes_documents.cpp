@@ -33,6 +33,12 @@ void register_format_routes(httplib::Server& server, const FormatCatalog& format
     });
 }
 
+void register_distribution_routes(httplib::Server& server, const DistributionCatalog& distributions) {
+    server.Get("/api/distribuciones", [&distributions](const httplib::Request&, httplib::Response& res) {
+        send_json(res, distributions.to_json());
+    });
+}
+
 void register_document_routes(httplib::Server& server, DocumentService& documents) {
     server.Get("/api/documentos", [&documents](const httplib::Request&, httplib::Response& res) {
         run_guarded(res, [&] { send_json(res, documents.list()); });
@@ -75,6 +81,15 @@ void register_document_routes(httplib::Server& server, DocumentService& document
         if (!parse_body(req, res, body)) return;
         run_guarded(res, [&] { send_json(res, documents.set_cover_photo(id, body)); });
     });
+
+    server.Put(R"(/api/documentos/(\d+)/casas/(\d+)/fotos)",
+               [&documents](const httplib::Request& req, httplib::Response& res) {
+                   Json body;
+                   if (!parse_body(req, res, body)) return;
+                   run_guarded(res, [&] {
+                       send_json(res, documents.set_house_photos(std::stoll(req.matches[1]), std::stoll(req.matches[2]), body));
+                   });
+               });
 
     server.Get(R"(/api/casas/(\d+)/documentos)", [&documents](const httplib::Request& req, httplib::Response& res) {
         run_guarded(res, [&] { send_json(res, documents.for_house(std::stoll(req.matches[1]))); });

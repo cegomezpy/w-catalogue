@@ -828,6 +828,44 @@
                 </template>
               </div>
 
+              <!-- Fotos de cada casa: distribución y foto de cada hueco -->
+              <div class="card" id="fotos-casas" x-show="doc && doc.casas.length && distribuciones.length">
+                <h2>Fotos</h2>
+                <p class="muted">Elige cómo se reparten las fotos de cada casa en este documento. No cambia el orden de las fotos de la casa ni otros documentos.</p>
+                <template x-for="c in (doc ? doc.casas : [])" :key="c.casa_id">
+                  <div class="fotos-casa">
+                    <h3 x-show="isCatalog()" x-text="c.titulo"></h3>
+                    <div class="esquemas">
+                      <button type="button" class="esquema-btn auto" :class="{ selected: c.fotos_eleccion.distribucion === null }" title="Automática: según cuántas fotos tiene la casa" @click="setDistribution(c.casa_id, null)">Automática</button>
+                      <template x-for="d in distribuciones" :key="d.id">
+                        <button type="button" class="esquema-btn" :class="{ selected: c.fotos_eleccion.distribucion === d.id }" :title="d.nombre" :aria-label="d.nombre" @click="setDistribution(c.casa_id, d.id)">
+                          <span class="esquema" :data-d="d.id"><template x-for="n in d.huecos"><i></i></template></span>
+                        </button>
+                      </template>
+                    </div>
+                    <p class="hint" x-text="distribucionTexto(c)"></p>
+                    <p class="muted" x-show="!c.fotos_efectivas.fotos.length">Esta casa no tiene fotos: el documento muestra un bloque de color.</p>
+                    <div class="esquema grande" :data-d="c.fotos_efectivas.distribucion" x-show="c.fotos_efectivas.fotos.length">
+                      <template x-for="(p, i) in c.fotos_efectivas.fotos" :key="i + '-' + p.id">
+                        <button type="button" class="hueco-btn" :class="{ selected: slotIsOpen(c.casa_id, i) }" :title="i === 0 ? 'Foto principal: pulsa para cambiarla' : 'Pulsa para cambiar esta foto'" @click="toggleSlot(c.casa_id, i)">
+                          <img :src="p.url_min" alt="">
+                        </button>
+                      </template>
+                    </div>
+                    <div x-show="stripOpen(c.casa_id)">
+                      <p class="hint" x-text="'Elige la foto del hueco ' + (slotOpen ? slotOpen.slot + 1 : '')"></p>
+                      <div class="portada-fotos">
+                        <template x-for="p in (casaFotos[c.casa_id] || [])" :key="p.id">
+                          <button type="button" class="portada-opt" :class="{ selected: slotOpen && slotOpen.casa_id === c.casa_id && effectiveIds(c.casa_id)[slotOpen.slot] === p.id, usada: stripOpen(c.casa_id) && photoUsedElsewhere(c.casa_id, p.id) }" :disabled="stripOpen(c.casa_id) && photoUsedElsewhere(c.casa_id, p.id)" :title="stripOpen(c.casa_id) && photoUsedElsewhere(c.casa_id, p.id) ? 'Ya está en otro hueco' : 'Usar en este hueco'" @click="choosePhoto(c.casa_id, p.id)">
+                            <img :src="p.url_min" alt="">
+                          </button>
+                        </template>
+                      </div>
+                    </div>
+                  </div>
+                </template>
+              </div>
+
               <div class="save-bar">
                 <button type="button" class="btn primary" id="btn-guardar-doc" @click="save()" :disabled="saving">Guardar</button>
                 <span class="warn" x-show="dirty">Cambios sin guardar</span>

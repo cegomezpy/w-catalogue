@@ -438,3 +438,24 @@ TEST_CASE("GET /render: un error de datos en la plantilla tambien se informa") {
         CHECK(has(err.what(), "variable_que_no_existe"));
     }
 }
+
+TEST_CASE("render: 'Principal + 2' dibuja tres huecos con la foto principal primero y solo esas fotos") {
+    DocEnv e("wc_render_slots");
+    const auto h = e.house("Casa de fotos");
+    std::vector<std::int64_t> ph;
+    for (int i = 0; i < 6; ++i) ph.push_back(e.photo(h));
+    const auto flyer = flyer_of(e, h);
+    e.documents->set_house_photos(flyer, h, Json{{"distribucion", "principal-2"}, {"fotos", Json::array({ph[3], ph[0], ph[5]})}});
+    const std::string html = body_of(render(e, flyer));
+    const auto src = [&](std::int64_t id) { return "/media/fotos/" + std::to_string(h) + "/" + std::to_string(id) + "_opt.jpg"; };
+    CHECK(has(html, "<div class=\"zona-fotos\" data-distribucion=\"principal-2\">"));
+    CHECK(count(html, "<div class=\"hueco\">") == 3);
+    CHECK(count(html, "<img ") == 3);
+    CHECK_FALSE(has(html, "foto-neutra\""));
+    const auto p0 = html.find(src(ph[3])), p1 = html.find(src(ph[0])), p2 = html.find(src(ph[5]));
+    REQUIRE(p0 != std::string::npos);
+    CHECK(p0 < p1);
+    CHECK(p1 < p2);
+    CHECK_FALSE(has(html, src(ph[1])));
+    CHECK_FALSE(has_empty_block(html));
+}

@@ -5,8 +5,10 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "db/database.hpp"
+#include "documents/distributions.hpp"
 #include "documents/formats.hpp"
 #include "domain/errors.hpp"
 #include "http/json_response.hpp"
@@ -27,7 +29,8 @@ struct DocumentPaths {
 // de las casas no se copia; se lee de ellas al vista previa y al exportar.
 class DocumentService {
 public:
-    DocumentService(Database& db, const FormatCatalog& formats, DocumentPaths paths);
+    DocumentService(Database& db, const FormatCatalog& formats, const DistributionCatalog& distributions,
+                    DocumentPaths paths);
 
     // [{id, tipo, titulo, casas, actualizado}] del más recientemente modificado al más antiguo.
     // `titulo` es el efectivo (en un flyer sin título propio, el de la casa).
@@ -35,7 +38,9 @@ public:
 
     // Documento completo. NotFoundError si no existe.
     //   {id, tipo, titulo, descripcion, titulo_efectivo, descripcion_efectiva,
-    //    casas: [{casa_id, titulo, orden, descripcion_corta, descripcion_corta_efectiva}],
+    //    casas: [{casa_id, titulo, orden, descripcion_corta, descripcion_corta_efectiva,
+    //             fotos_eleccion: {distribucion: id|null, fotos: [id]},
+    //             fotos_efectivas: {distribucion: id, fotos: [{id, url_min}]}}],
     //    portada: null | {origen: "subida"|"casa", foto_id, url}, formatos_preferidos, creado, actualizado}
     Json get(std::int64_t id) const;
 
@@ -60,6 +65,11 @@ public:
     //   {foto_id: N} elige una foto de las casas del catálogo; {foto_id: null} la quita.
     Json set_cover_photo(std::int64_t id, const Json& payload);
 
+    // Elección de distribución y fotos de una casa del documento: {distribucion: id|null, fotos: [id]}.
+    // `null` = automática (y `fotos` se vacía). ValidationFailed si algo no es válido; NotFoundError si la
+    // casa no pertenece al documento. Devuelve el documento completo.
+    Json set_house_photos(std::int64_t id, std::int64_t house_id, const Json& payload);
+
     // Archivo servible de la portada subida (opt) o vacío si no existe.
     std::filesystem::path cover_file(std::int64_t id) const;
 
@@ -69,6 +79,8 @@ public:
 private:
     struct Parsed;
     Parsed parse(const Json& payload, bool creating, const std::string& type) const;
+    std::vector<std::int64_t> house_photo_ids(std::int64_t house_id) const;
+    Json effective_photos(std::int64_t house_id, const Json& choice) const;
     void write_houses(std::int64_t doc_id, const Parsed& p);
     void drop_cover_if_invalid(std::int64_t doc_id);
     std::filesystem::path doc_dir(std::int64_t id) const;
@@ -77,6 +89,7 @@ private:
 
     Database& db_;
     const FormatCatalog& formats_;
+    const DistributionCatalog& distributions_;
     DocumentPaths paths_;
 };
 
