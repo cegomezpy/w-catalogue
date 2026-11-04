@@ -31,6 +31,7 @@ TEST_CASE("make_paths cuelga data/ de la carpeta del exe") {
     CHECK(p.data_dir == fs::path(L"C:\\app") / "data");
     CHECK(p.logs_dir == p.data_dir / "logs");
     CHECK(p.backups_dir == p.data_dir / "backups");
+    CHECK(p.logo_dir == p.data_dir / "logo");
 }
 
 TEST_CASE("ensure_data_dirs crea la estructura si falta") {
@@ -41,6 +42,7 @@ TEST_CASE("ensure_data_dirs crea la estructura si falta") {
     CHECK(fs::is_directory(p.data_dir));
     CHECK(fs::is_directory(p.logs_dir));
     CHECK(fs::is_directory(p.backups_dir));
+    CHECK(fs::is_directory(p.logo_dir));
     CHECK_FALSE(fs::exists(p.data_dir / ".write-test"));
 }
 

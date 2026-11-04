@@ -196,6 +196,23 @@
             </div>
           </div>
 
+          <!-- Logo -->
+          <div class="card" id="card-logo">
+            <h2>Logo</h2>
+            <p class="muted">Aparece en la portada de los catálogos y en el pie de los flyers. Usa un PNG con fondo transparente; un logo oscuro puede perderse sobre un color primario oscuro.</p>
+            <div class="logo-row">
+              <div class="logo-preview" :style="{ background: form.tema.colorPrimario || '#1F3A5F' }">
+                <img id="logo-img" x-show="logo.existe" :src="logo.existe ? '/media/logo?v=' + logo.version : ''" alt="Logo del negocio">
+                <span x-show="!logo.existe" class="muted logo-vacio">Sin logo</span>
+              </div>
+              <div class="logo-actions">
+                <input type="file" id="logo-file" x-ref="logoFile" accept="image/png,image/jpeg,.png,.jpg,.jpeg" class="visually-hidden" @change="uploadLogo($event)">
+                <button type="button" class="btn" id="btn-logo-subir" @click="$refs.logoFile.click()" :disabled="logoBusy" x-text="logo.existe ? 'Cambiar logo' : 'Subir logo'"></button>
+                <button type="button" class="btn danger-outline" id="btn-logo-quitar" x-show="logo.existe" @click="removeLogo()" :disabled="logoBusy">Quitar logo</button>
+              </div>
+            </div>
+          </div>
+
           <!-- Contacto -->
           <div class="card">
             <h2>Contacto</h2>

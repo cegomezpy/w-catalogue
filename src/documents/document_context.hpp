@@ -9,6 +9,7 @@
 #include "documents/icon_library.hpp"
 #include "fonts/font_library.hpp"
 #include "houses/house_service.hpp"
+#include "settings/logo_service.hpp"
 #include "settings/settings_service.hpp"
 
 namespace wcatalog {
@@ -39,6 +40,9 @@ public:
     DocumentContextBuilder(DocumentService& documents, HouseService& houses, const SettingsService& settings,
                            const FontLibrary& fonts, const IconLibrary& icons, std::filesystem::path photos_dir);
 
+    // Logo del negocio (opcional): si hay uno guardado, el contexto lleva `logo` {src, ancho, alto}.
+    void set_logo_service(const LogoService* logo) { logo_ = logo; }
+
     // NotFoundError si el documento no existe; ValidationFailed si un catálogo no tiene casas
     // (en vista previa se permite, para poder editarlo).
     DocumentSnapshot snapshot(std::int64_t document_id, RenderMode mode) const;
@@ -56,6 +60,7 @@ private:
     const FontLibrary& fonts_;
     const IconLibrary& icons_;
     std::filesystem::path photos_dir_;
+    const LogoService* logo_ = nullptr;
 };
 
 }  // namespace wcatalog

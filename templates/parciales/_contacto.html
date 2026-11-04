@@ -1,11 +1,14 @@
-{# Banda de contacto al pie: el nombre y cada dato con el icono de su tipo. #}
-{% if contacto %}
+{# Banda de pie: el logo (si hay), el nombre y cada dato de contacto con el icono de su tipo. #}
+{% if contacto or logo %}
 <div class="pie contacto">
+{% include "_logo.html" %}
+{% if contacto %}
 {% if contacto.nombre %}
   <span class="nombre">{{ contacto.nombre }}</span>
 {% endif %}
 {% for c in contacto.items %}
   <span class="item {{ c.tipo }}">{% if c.icono_svg %}{{ c.icono_svg }}{% endif %}<span>{{ c.texto }}</span></span>
 {% endfor %}
+{% endif %}
 </div>
 {% endif %}

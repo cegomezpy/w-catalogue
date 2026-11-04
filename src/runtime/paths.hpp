@@ -15,6 +15,7 @@ struct AppPaths {
     std::filesystem::path tmp_dir;    // data/tmp: temporales (importaciones a medias)
     std::filesystem::path documents_dir;  // data/documentos/<id>: portadas subidas
     std::filesystem::path outputs_dir;    // data/salidas: carpetas de exportación
+    std::filesystem::path logo_dir;       // data/logo: logo del negocio
 };
 
 // Carpeta que contiene el ejecutable en ejecución.

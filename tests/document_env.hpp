@@ -36,6 +36,7 @@ struct DocEnv {
     std::unique_ptr<DocumentService> documents;
     std::unique_ptr<FontLibrary> fonts;
     IconLibrary icons{fs::path(WCATALOG_SOURCE_DIR) / "web" / "vendor" / "icons"};
+    std::unique_ptr<LogoService> logo;
     std::unique_ptr<DocumentContextBuilder> builder;
     TemplateEngine engine{fs::path(WCATALOG_SOURCE_DIR) / "templates"};
 
@@ -59,9 +60,12 @@ struct DocEnv {
         fonts->load_manifest();
         settings->set_font_validator([this](const std::string& f) { return fonts->family_exists(f); });
         builder = std::make_unique<DocumentContextBuilder>(*documents, *houses, *settings, *fonts, icons, dir / "fotos");
+        logo = std::make_unique<LogoService>(dir / "logo");
+        builder->set_logo_service(logo.get());
     }
     ~DocEnv() {
         builder.reset();
+        logo.reset();
         fonts.reset();
         documents.reset();
         photos.reset();

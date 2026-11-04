@@ -459,3 +459,39 @@ TEST_CASE("render: 'Principal + 2' dibuja tres huecos con la foto principal prim
     CHECK_FALSE(has(html, src(ph[1])));
     CHECK_FALSE(has_empty_block(html));
 }
+
+TEST_CASE("render: logo en el pie del flyer, solo logo sin contacto, y sin logo no aparece") {
+    DocEnv e("wc_render_logo");
+    const auto h = e.house("Casa con logo");
+    const auto doc = flyer_of(e, h);
+    CHECK_FALSE(has(body_of(render(e, doc)), "class=\"logo\""));
+    CHECK_FALSE(has(body_of(render(e, doc)), "class=\"pie contacto\""));
+
+    const Bytes png = alpha_png(800, 100);  // muy ancho
+    e.logo->save(png.data(), png.size());
+    // solo logo, sin datos de contacto: el pie aparece con el logo
+    std::string html = body_of(render(e, doc));
+    CHECK(has(html, "class=\"pie contacto\""));
+    CHECK(has(html, "<img class=\"logo\" src=\"/media/logo?v="));
+    CHECK(has(html, "width=\"800\" height=\"100\""));
+    CHECK(count(html, "class=\"pagina ") == 1);
+
+    // con contacto: logo antes del nombre
+    e.settings->update(Json{{"contacto", Json{{"nombre", "Ana"}}}});
+    html = body_of(render(e, doc));
+    CHECK(html.find("class=\"logo\"") < html.find("class=\"nombre\""));
+    CHECK(count(html, "class=\"pagina ") == 1);
+}
+
+TEST_CASE("render: la portada del catalogo muestra el logo y cada pagina de casa, el suyo en el pie") {
+    DocEnv e("wc_render_logo_cat");
+    const auto h = e.house("Casa");
+    e.settings->update(Json{{"contacto", Json{{"nombre", "Ana"}}}});
+    const Bytes png = alpha_png(100, 100);
+    e.logo->save(png.data(), png.size());
+    const auto cat = e.documents->create(Json{{"tipo", "catalogo"}, {"titulo", "Catalogo"}, {"casas", Json::array({Json{{"casa_id", h}}})}})["id"].get<std::int64_t>();
+    const std::vector<std::string> pages = pages_of(body_of(render(e, cat)));
+    REQUIRE(pages.size() == 2);
+    CHECK(has(pages[0], "<div class=\"panel\">\n<img class=\"logo\""));
+    CHECK(has(pages[1], "class=\"logo\""));
+}

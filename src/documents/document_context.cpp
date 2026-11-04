@@ -227,6 +227,21 @@ DocumentSnapshot DocumentContextBuilder::snapshot(std::int64_t document_id, Rend
     const bool has_contact = !contact_name.empty() || !contact_items.empty();
     const Json contact = {{"nombre", contact_name.empty() ? Json(nullptr) : Json(contact_name)}, {"items", contact_items}};
 
+    // logo: solo si hay uno guardado; en la exportación se copia junto al HTML
+    Json logo = nullptr;
+    if (logo_) {
+        const Json st = logo_->state();
+        if (st.value("existe", false)) {
+            logo = Json{{"ancho", st["ancho"]}, {"alto", st["alto"]}};
+            if (exporting) {
+                logo["src"] = "assets/logo.png";
+                snap.assets.push_back({logo_->file(), "logo.png"});
+            } else {
+                logo["src"] = "/media/logo?v=" + st["version"].get<std::string>();
+            }
+        }
+    }
+
     // tema: en la exportación las fuentes van junto al HTML
     std::string theme_css;
     if (exporting) {
@@ -253,6 +268,7 @@ DocumentSnapshot DocumentContextBuilder::snapshot(std::int64_t document_id, Rend
                         {"portada", cover},
                         {"tema_css", theme_css},
                         {"contacto", has_contact ? contact : Json(nullptr)},
+                        {"logo", logo},
                         {"formato", nullptr},
                         {"modo", exporting ? "export" : "preview"},
                         {"generado_en", now_text()}};

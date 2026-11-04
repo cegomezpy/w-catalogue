@@ -102,6 +102,8 @@ int run() {
     fonts.cleanup_tmp();
     settings.set_font_validator([&fonts](const std::string& f) { return fonts.family_exists(f); });
     register_settings_routes(server.raw(), settings);
+    LogoService logo(paths.logo_dir);
+    register_logo_routes(server.raw(), logo);
     register_font_routes(server.raw(), fonts);
     register_theme_routes(server.raw(), settings, fonts);
     register_system_routes(server.raw(), open_in_default_browser);
@@ -126,6 +128,7 @@ int run() {
     DocumentRenderer renderer(template_engine);
     IconLibrary icons(web_dir / "vendor" / "icons");  // los mismos SVG que usa la interfaz
     DocumentContextBuilder context_builder(documents, houses, settings, fonts, icons, paths.photos_dir);
+    context_builder.set_logo_service(&logo);
     EdgePdfGenerator pdf_generator;
     DocumentExporter exporter(context_builder, renderer, documents, formats, paths.outputs_dir, pdf_generator);
     register_format_routes(server.raw(), formats);

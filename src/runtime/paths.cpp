@@ -35,6 +35,7 @@ AppPaths make_paths(const fs::path& exe_dir) {
     p.tmp_dir = p.data_dir / "tmp";
     p.documents_dir = p.data_dir / "documentos";
     p.outputs_dir = p.data_dir / "salidas";
+    p.logo_dir = p.data_dir / "logo";
     return p;
 }
 
@@ -90,6 +91,7 @@ void ensure_data_dirs(const AppPaths& paths) {
     ensure_dir(paths.tmp_dir);
     ensure_dir(paths.documents_dir);
     ensure_dir(paths.outputs_dir);
+    ensure_dir(paths.logo_dir);
 
     // Los permisos de carpeta no bastan para saber si se puede escribir: se prueba.
     const fs::path probe = paths.data_dir / ".write-test";

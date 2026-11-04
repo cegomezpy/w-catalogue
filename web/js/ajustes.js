@@ -42,6 +42,8 @@
       loaded: false,
       families: [],
       pendingDelete: null,
+      logo: { existe: false },
+      logoBusy: false,
 
       // Importación en dos pasos
       imp: { step: 0, busy: false, meta: null, error: '', askReplace: false },
@@ -51,10 +53,12 @@
       },
 
       async load() {
-        const [settings, families] = await Promise.all([
+        const [settings, families, logo] = await Promise.all([
           window.api.get('/ajustes'),
           window.api.get('/fuentes'),
+          window.api.get('/ajustes/logo'),
         ]);
+        this.logo = logo;
         // primero las opciones de los selectores y después el valor, para que el select lo muestre
         this.setFamilies(families);
         await this.$nextTick();
@@ -128,6 +132,34 @@
           }
         } finally {
           this.saving = false;
+        }
+      },
+
+      // ---- logo ----
+      async uploadLogo(ev) {
+        const file = ev.target.files && ev.target.files[0];
+        ev.target.value = '';
+        if (!file) return;
+        this.logoBusy = true;
+        try {
+          const fd = new FormData();
+          fd.append('archivo', file);
+          this.logo = await window.api.upload('/ajustes/logo', fd); // un rechazo se avisa y conserva el logo anterior
+          window.notify('Logo guardado', 'ok');
+        } catch (e) {
+          // el aviso ya lo mostró el cliente de la API
+        } finally {
+          this.logoBusy = false;
+        }
+      },
+
+      async removeLogo() {
+        this.logoBusy = true;
+        try {
+          this.logo = await window.api.del('/ajustes/logo');
+          window.notify('Logo quitado', 'ok');
+        } finally {
+          this.logoBusy = false;
         }
       },
 

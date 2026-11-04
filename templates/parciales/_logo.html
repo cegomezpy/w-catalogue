@@ -1,0 +1,4 @@
+{# Logo del negocio (opcional): variable `logo` {src, ancho, alto}. Se omite si no hay logo. #}
+{% if logo %}
+<img class="logo" src="{{ logo.src }}" width="{{ logo.ancho }}" height="{{ logo.alto }}" alt="">
+{% endif %}

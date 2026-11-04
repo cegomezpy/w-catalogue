@@ -53,6 +53,21 @@ inline Bytes plain_jpeg() {
     return out;
 }
 
+// PNG RGBA de w x h: mitad izquierda opaca roja, mitad derecha totalmente transparente.
+inline Bytes alpha_png(int w, int h) {
+    Bytes px(std::size_t(w) * h * 4);
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            std::uint8_t* p = &px[(std::size_t(y) * w + x) * 4];
+            p[0] = 200; p[1] = 30; p[2] = 30;
+            p[3] = x < w / 2 ? 255 : 0;
+        }
+    }
+    Bytes out;
+    REQUIRE(stbi_write_png_to_func(append_to, &out, w, h, 4, px.data(), w * 4) != 0);
+    return out;
+}
+
 // Inserta un APP1 Exif con el tag de orientación justo tras el SOI.
 inline Bytes with_exif(const Bytes& jpeg, int orientation, bool big_endian, std::uint16_t type = 3) {
     auto put16 = [&](Bytes& b, unsigned v) {

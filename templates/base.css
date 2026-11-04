@@ -244,6 +244,9 @@ a { color: inherit; }
   font-size: var(--t-pie); line-height: 1.25;
 }
 .pie .nombre { font-weight: 700; font-size: 1.1em; letter-spacing: .02em; }
+/* logo: altura acotada para no cambiar el alto del pie; sin deformar */
+.pie .logo { height: auto; width: auto; max-height: calc(var(--alto-pie) * .6); max-width: 30%; object-fit: contain; flex: none; }
+.panel .logo { height: auto; width: auto; max-height: calc(var(--alto-pie) * 1.1); max-width: 45%; object-fit: contain; }
 .pie .item { display: inline-flex; align-items: center; gap: .45em; white-space: nowrap; }
 
 /* ---------- Portada del catálogo ---------- */

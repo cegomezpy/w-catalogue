@@ -347,3 +347,26 @@ TEST_CASE("contexto: el tema refleja los ajustes vigentes") {
     CHECK(css.find("#AA0000") != std::string::npos);
     CHECK(css.find("#1F3A5F") == std::string::npos);
 }
+
+TEST_CASE("contexto: logo ausente es null y, si hay, lleva src, ancho y alto") {
+    DocEnv e("wc_ctx_logo");
+    const auto h = e.house("Casa");
+    const auto doc = flyer_of(e, h);
+    CHECK(snapshot_for(e, doc)["logo"].is_null());
+
+    const Bytes png = alpha_png(60, 30);
+    e.logo->save(png.data(), png.size());
+    const Json preview = snapshot_for(e, doc)["logo"];
+    CHECK(preview["ancho"] == 60);
+    CHECK(preview["alto"] == 30);
+    CHECK(preview["src"].get<std::string>().rfind("/media/logo?v=", 0) == 0);
+
+    DocumentSnapshot snap = e.builder->snapshot(doc, RenderMode::Export);
+    CHECK(snap.context["logo"]["src"] == "assets/logo.png");
+    bool copied = false;
+    for (const AssetFile& a : snap.assets) copied = copied || a.to == "logo.png";
+    CHECK(copied);
+
+    e.logo->remove();
+    CHECK(snapshot_for(e, doc)["logo"].is_null());
+}

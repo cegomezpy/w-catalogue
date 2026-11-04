@@ -400,3 +400,16 @@ TEST_CASE("POST /api/sistema/abrir-ruta: solo carpetas, HTML y PDF dentro de dat
     CHECK(opened.size() == 4);
     server.stop();
 }
+
+TEST_CASE("exportar: el logo se copia a assets y el HTML lo referencia con ruta relativa") {
+    ExportEnv e("wc_exp_logo");
+    const auto h = e.houses->create(Json{{"titulo", "Casa"}})["id"].get<std::int64_t>();
+    const Bytes png = alpha_png(60, 30);
+    e.logo->save(png.data(), png.size());
+    const Json result = e.exporter->export_document(e.flyer(h), Json{{"formatos", Json::array({"instagram-4x5"})}});
+    const fs::path folder = fs::u8path(result["carpeta"].get<std::string>());
+    CHECK(fs::is_regular_file(folder / "assets" / "logo.png"));
+    const std::string html = slurp(folder / "instagram-4x5.html");
+    CHECK(has(html, "src=\"assets/logo.png\""));
+    CHECK_FALSE(has(html, "/media/logo"));
+}
