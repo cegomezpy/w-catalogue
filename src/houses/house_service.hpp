@@ -42,6 +42,8 @@ private:
     struct Parsed;
     Parsed parse(const Json& payload) const;
     void write_values(std::int64_t house_id, const Parsed& p);
+    // Elimina el borrador del formulario (dentro de la transacción en curso).
+    void delete_draft(const std::string& key);
     Json row_to_json(Statement& st) const;
 
     Database& db_;

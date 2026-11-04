@@ -262,6 +262,12 @@ HouseService::Parsed HouseService::parse(const Json& payload) const {
     return p;
 }
 
+void HouseService::delete_draft(const std::string& key) {
+    Statement st = db_.prepare("DELETE FROM casa_borrador WHERE clave = ?");
+    st.bind(1, key);
+    st.step();
+}
+
 void HouseService::write_values(std::int64_t house_id, const Parsed& p) {
     // Se reemplazan los valores de las características activas. Los de las inactivas se conservan
     // (solo se pisan si vienen en el payload), porque el formulario no las muestra.
@@ -325,6 +331,7 @@ Json HouseService::create(const Json& payload) {
     ins.step();
     const std::int64_t id = db_.last_insert_rowid();
     write_values(id, p);
+    delete_draft("nueva");
     tx.commit();
     return get(id);
 }
@@ -361,6 +368,7 @@ Json HouseService::update(std::int64_t id, const Json& payload) {
     up.bind(21, id);
     up.step();
     write_values(id, p);
+    delete_draft("casa:" + std::to_string(id));
     tx.commit();
     return get(id);
 }
@@ -381,6 +389,7 @@ void HouseService::remove(std::int64_t id) {
         st.bind(1, id);
         st.step();
         if (db_.changes() == 0) throw NotFoundError("La casa no existe");
+        delete_draft("casa:" + std::to_string(id));
         tx.commit();
     }
     if (photos_) photos_->remove_house_folder(id);

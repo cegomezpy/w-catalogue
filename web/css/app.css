@@ -353,3 +353,33 @@ a.btn { text-decoration: none; display: inline-block; }
 .logo-preview img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .logo-vacio { color: rgba(255,255,255,.8); }
 .logo-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* Borrador del formulario de casa */
+.draft-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  border: 1px solid var(--border, #d5dbe3);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  background: #eef3f9;
+}
+.link-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}
+.head-actions { display: flex; gap: 8px; align-items: center; }
+
+.drafts-list { margin-bottom: 16px; }
+.drafts-list h2 { margin-top: 0; }
+.draft-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-top: 1px solid var(--border, #e3e7ec); }
+.draft-row:first-of-type { border-top: 0; }
+.draft-title { flex: 1; font-weight: 600; }

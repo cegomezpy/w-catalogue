@@ -75,6 +75,12 @@ const std::vector<Migration>& app_migrations() {
         {6,
          "ALTER TABLE documento_casa ADD COLUMN distribucion TEXT;"
          "ALTER TABLE documento_casa ADD COLUMN fotos TEXT NOT NULL DEFAULT '[]';"},
+        {7,
+         "CREATE TABLE casa_borrador ("
+         "  clave TEXT PRIMARY KEY,"
+         "  datos TEXT NOT NULL,"
+         "  modificado TEXT NOT NULL"
+         ");"},
     };
     return migrations;
 }

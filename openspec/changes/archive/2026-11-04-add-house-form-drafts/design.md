@@ -36,8 +36,11 @@ Tabla `casa_borrador (clave TEXT PRIMARY KEY, datos TEXT NOT NULL, modificado TE
 - Un servicio `HouseDraftService` valida que `datos` sea un objeto y limita su tamaño (64 KB). Recibe un reloj inyectable para probar la caducidad.
 - `POST /api/casas` y `PUT /api/casas/{id}` eliminan el borrador correspondiente en la misma transacción que el guardado. `DELETE /api/casas/{id}` elimina el de `casa:<id>`.
 
+### D2b. Lista de borradores
+`GET /api/casas/borradores` devuelve `[{clave, titulo, modificado}]` de los vigentes (más reciente primero). La lista de casas los muestra en una sección aparte sobre la tabla (oculta si hay búsqueda o filtro), con "Eliminar borrador". No son casas: `GET /api/casas` no cambia.
+
 ### D3. Caducidad perezosa más limpieza al arrancar
-Un borrador está caducado si `now - modificado > 24 h`. Se comprueba al leer (`GET` lo elimina y responde 404) y se borran todos los vencidos al arrancar y en cada `PUT`. No hay temporizador: una aplicación cerrada no necesita limpiar nada hasta que se abra.
+El plazo es el ajuste `general.borradorHoras` (entero 1–8760, por defecto 24). Un borrador está caducado si `now - modificado > plazo`; el cambio del ajuste se aplica a los borradores existentes en la siguiente lectura. Se comprueba al leer (`GET` lo elimina y responde 404) y se borran todos los vencidos al arrancar y en cada `PUT`. No hay temporizador: una aplicación cerrada no necesita limpiar nada hasta que se abra.
 
 ### D4. Guardado automático en el cliente
 - `casasPage` mantiene `dirty`. Los cambios en `f`, `coordsText` y `values` lo activan (`x-effect` o `$watch`) y programan un `PUT` con retraso de 600 ms, igual que `refreshBadges`.

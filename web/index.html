@@ -13,6 +13,7 @@
   <script src="/js/coords.js"></script>
   <script src="/js/contraste.js"></script>
   <script src="/js/paginas.js"></script>
+  <script src="/js/borrador.js"></script>
   <script src="/js/fotos.js"></script>
   <script src="/js/casas.js"></script>
   <script src="/js/documentos.js"></script>
@@ -236,6 +237,12 @@
               <input type="text" id="in-moneda" x-model="form.general.moneda" maxlength="3" style="text-transform: uppercase" :class="{ invalid: err('general.moneda') }">
               <p class="field-error" x-show="err('general.moneda')" x-text="err('general.moneda')"></p>
             </div>
+            <div class="field narrow">
+              <label for="in-borrador-horas">Conservar borradores de casas (horas)</label>
+              <input type="text" inputmode="numeric" maxlength="4" id="in-borrador-horas" x-model="form.general.borradorHoras" :class="{ invalid: err('general.borradorHoras') }">
+              <p class="muted">Un borrador sin guardar se elimina pasado este tiempo desde su última modificación.</p>
+              <p class="field-error" x-show="err('general.borradorHoras')" x-text="err('general.borradorHoras')"></p>
+            </div>
           </div>
 
           <div class="save-bar">
@@ -266,6 +273,17 @@
               <option value="vendida">Vendida</option>
               <option value="alquilada">Alquilada</option>
             </select>
+          </div>
+
+          <div class="card drafts-list" id="lista-borradores" x-show="drafts.length && !q && !estadoFiltro">
+            <h2>Borradores sin guardar</h2>
+            <template x-for="d in drafts" :key="d.clave">
+              <div class="draft-row">
+                <a :href="draftHref(d)" class="draft-title" x-text="draftLabel(d)"></a>
+                <span class="muted" x-text="draftWhen(d)"></span>
+                <button type="button" class="link-btn" @click="removeDraft(d)">Eliminar borrador</button>
+              </div>
+            </template>
           </div>
 
           <table class="table" id="tabla-casas" x-show="houses.length">
@@ -301,6 +319,11 @@
               <a href="#/casas" class="back">&larr; Casas</a>
               <h1 x-text="id == null ? 'Nueva casa' : 'Editar casa'"></h1>
             </div>
+          </div>
+
+          <div class="draft-bar" id="draft-bar" x-show="draftRestored" role="status">
+            <span>Borrador recuperado</span>
+            <button type="button" class="link-btn" id="btn-descartar-borrador" @click="discardDraft()">Descartar borrador</button>
           </div>
 
           <div class="card">
@@ -463,7 +486,7 @@
 
           <div class="card" x-show="catalog.length">
             <h2>Características</h2>
-            <p class="muted">Marca solo lo que la casa tiene; lo que dejes vacío no se mostrará. <a href="#/ajustes/caracteristicas">Administrar características</a></p>
+            <p class="muted">Marca solo lo que la casa tiene; lo que dejes vacío no se mostrará. <a :href="'#/ajustes/caracteristicas?volver=casas/' + (id == null ? 'nueva' : id)" id="link-car-form" @click="flushDraft(true)">Administrar características</a></p>
             <template x-for="g in byCategory()" :key="g.key">
               <div class="feature-group">
                 <h3 x-text="g.label"></h3>
@@ -549,7 +572,10 @@
             <h1>Características de las casas</h1>
             <p class="muted">Lo que puede tener una casa (servicios, espacios, condición) y cómo se muestra como badge.</p>
           </div>
-          <button type="button" class="btn primary" id="btn-nueva-car" @click="startNew()">Nueva característica</button>
+          <div class="head-actions">
+            <a class="btn" id="btn-volver-casa" x-show="$store.router.volver" :href="'#/' + $store.router.volver">Volver a la casa</a>
+            <button type="button" class="btn primary" id="btn-nueva-car" @click="startNew()">Nueva característica</button>
+          </div>
         </div>
 
         <!-- Editor -->

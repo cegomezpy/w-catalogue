@@ -28,7 +28,7 @@
       tema: { colorPrimario: '', colorSecundario: '', colorTerciario: '' },
       tipografia: { fuenteTitulos: '', fuenteTexto: '' },
       contacto: { nombre: '', telefono: '', whatsapp: '', email: '', web: '', instagram: '', facebook: '' },
-      general: { moneda: '' },
+      general: { moneda: '', borradorHoras: '' },
     };
   }
 

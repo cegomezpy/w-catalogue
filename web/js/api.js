@@ -12,6 +12,7 @@
 
   async function request(method, path, body, opts) {
     const options = { method, headers: {} };
+    if (opts && opts.keepalive) options.keepalive = true; // la petición sigue aunque la página se cierre o navegue
     if (body instanceof FormData) {
       options.body = body; // el navegador fija el multipart y su boundary
     } else if (body !== undefined) {

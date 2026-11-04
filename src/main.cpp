@@ -21,6 +21,7 @@
 #include "http/routes_core.hpp"
 #include "http/routes_documents.hpp"
 #include "houses/feature_service.hpp"
+#include "houses/house_draft_service.hpp"
 #include "houses/house_service.hpp"
 #include "photos/photo_service.hpp"
 #include "http/routes_features.hpp"
@@ -115,6 +116,9 @@ int run() {
     photos.log_orphan_folders();
     houses.set_photo_service(&photos);
     register_feature_routes(server.raw(), features);
+    HouseDraftService house_drafts(*db, &settings);
+    house_drafts.purge_expired();
+    register_house_draft_routes(server.raw(), house_drafts);
     register_house_routes(server.raw(), houses);
     register_photo_routes(server.raw(), photos);
 

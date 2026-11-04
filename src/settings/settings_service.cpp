@@ -11,7 +11,7 @@ using Json = nlohmann::json;
 
 namespace {
 
-enum class Kind { Color, Font, Currency, Email, Text };
+enum class Kind { Color, Font, Currency, Email, Text, Hours };
 
 struct Def {
     const char* key;
@@ -34,6 +34,7 @@ const std::vector<Def>& definitions() {
         {"contacto.instagram", "", Kind::Text},
         {"contacto.facebook", "", Kind::Text},
         {"general.moneda", "USD", Kind::Currency},
+        {"general.borradorHoras", "24", Kind::Hours},
     };
     return defs;
 }
@@ -163,6 +164,17 @@ Json SettingsService::update(const Json& patch) {
                         continue;
                     }
                     break;
+                case Kind::Hours: {
+                    const bool digits = !v.empty() && v.size() <= 4 &&
+                                        std::all_of(v.begin(), v.end(), [](unsigned char c) { return std::isdigit(c); });
+                    const int n = digits ? std::stoi(v) : 0;
+                    if (n < 1 || n > 8760) {
+                        fields[key] = "Indique un número entero de horas entre 1 y 8760";
+                        continue;
+                    }
+                    v = std::to_string(n);
+                    break;
+                }
                 case Kind::Text:
                     if (utf8_length(v) > 200) {
                         fields[key] = "Máximo 200 caracteres";
