@@ -495,3 +495,74 @@ TEST_CASE("render: la portada del catalogo muestra el logo y cada pagina de casa
     CHECK(has(pages[0], "<div class=\"panel\">\n<img class=\"logo\""));
     CHECK(has(pages[1], "class=\"logo\""));
 }
+
+TEST_CASE("render: pagina de fotos de un catalogo de una casa, sin franja de datos, precio ni badges") {
+    DocEnv e("wc_render_cc_fotos");
+    const auto h = e.houses->create(Json{{"titulo", "Casa Grande"},
+                                         {"precio", 85000},
+                                         {"moneda", "USD"},
+                                         {"cuartos", 3},
+                                         {"descripcion", "Descripcion completa"}})["id"].get<std::int64_t>();
+    for (int i = 0; i < 9; ++i) e.photo(h);
+    const auto id = e.documents->create(Json{{"tipo", "catalogo_casa"}, {"casa_id", h}})["id"].get<std::int64_t>();
+    for (const char* format : {"instagram-4x5", "landscape-16x9", "movil-9x16"}) {
+        INFO(format);
+        const std::vector<std::string> pages = pages_of(render(e, id, format));
+        REQUIRE(pages.size() == 3);  // sin portada: solo las tres paginas de la casa
+        // la ficha es completa
+        CHECK(has(pages[0], "class=\"pagina casa\""));
+        CHECK(has(pages[0], "class=\"datos\""));
+        CHECK(has(pages[0], "85,000 USD"));
+        CHECK(has(pages[0], "Descripcion completa"));
+        // la pagina 2: titulo reducido, fotos y numeracion, sin precio, datos, badges ni descripcion
+        CHECK(has(pages[1], "class=\"pagina casa-fotos\""));
+        CHECK(has(pages[1], "<h1 class=\"titulo\">Casa Grande</h1>"));
+        CHECK(has(pages[1], "data-distribucion=\"principal-3\""));
+        CHECK(count(pages[1], "class=\"hueco\"") == 4);
+        CHECK_FALSE(has(pages[1], "class=\"datos\""));
+        CHECK_FALSE(has(pages[1], "class=\"precio\""));
+        CHECK_FALSE(has(pages[1], "class=\"badges\""));
+        CHECK_FALSE(has(pages[1], "class=\"descripcion\""));
+        CHECK_FALSE(has(pages[1], "85,000"));
+        // la ultima usa "Una foto"
+        CHECK(has(pages[2], "data-distribucion=\"una\""));
+        CHECK(count(pages[2], "class=\"hueco\"") == 1);
+    }
+}
+
+TEST_CASE("render: catalogo de una casa con portada y tres paginas numera 'X de N' sin contar la portada") {
+    DocEnv e("wc_render_cc_num");
+    const auto h = e.house("Casa Grande");
+    std::vector<std::int64_t> ph;
+    for (int i = 0; i < 9; ++i) ph.push_back(e.photo(h));
+    const auto id = e.documents->create(Json{{"tipo", "catalogo_casa"}, {"casa_id", h}})["id"].get<std::int64_t>();
+    e.documents->set_cover_photo(id, Json{{"foto_id", ph[0]}});
+    const std::vector<std::string> pages = pages_of(render(e, id));
+    REQUIRE(pages.size() == 4);
+    CHECK(has(pages[0], "class=\"pagina portada\""));
+    CHECK_FALSE(has(pages[0], "catalogo-pagina"));
+    CHECK_FALSE(has(pages[0], "propiedad"));
+    CHECK(has(pages[1], "<span class=\"catalogo-pagina\">1 de 3</span>"));
+    CHECK(has(pages[2], "<span class=\"catalogo-pagina\">2 de 3</span>"));
+    CHECK(has(pages[3], "<span class=\"catalogo-pagina\">3 de 3</span>"));
+    // el contexto: cada pagina de casa lleva su tipo
+    const Json ctx = e.builder->snapshot(id, RenderMode::Preview).context;
+    CHECK(ctx["documento"]["total_paginas"] == 3);
+    CHECK(ctx["casas"][0]["tipo_pagina"] == "ficha");
+    CHECK(ctx["casas"][2]["tipo_pagina"] == "fotos");
+}
+
+TEST_CASE("render: el pie de texto aparece en las paginas de fotos y no en la ficha") {
+    DocEnv e("wc_render_cc_pie");
+    const auto h = e.houses->create(Json{{"titulo", "Casa Grande"}})["id"].get<std::int64_t>();
+    const auto p1 = e.photo(h);
+    const auto p2 = e.photo(h);
+    const auto id = e.documents->create(Json{{"tipo", "catalogo_casa"}, {"casa_id", h}})["id"].get<std::int64_t>();
+    Json a = {{"distribucion", "una"}, {"fotos", Json::array({p1})}, {"pie", "Ficha no lleva pie"}};
+    Json b = {{"distribucion", "una"}, {"fotos", Json::array({p2})}, {"pie", "Llame ya <b>"}};
+    e.documents->set_pages(id, Json{{"paginas", Json::array({a, b})}});
+    const std::vector<std::string> pages = pages_of(render(e, id, "instagram-4x5"));
+    REQUIRE(pages.size() == 2);
+    CHECK_FALSE(has(pages[0], "class=\"pie-texto\""));
+    CHECK(has(pages[1], "<p class=\"pie-texto\">Llame ya &lt;b&gt;</p>"));
+}

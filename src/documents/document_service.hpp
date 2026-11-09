@@ -19,6 +19,7 @@ constexpr int kMaxDocumentTitleChars = 200;
 constexpr int kMaxDocumentDescriptionChars = 5000;
 constexpr int kMaxShortDescriptionChars = 300;
 constexpr int kMaxHousesPerCatalog = 100;
+constexpr int kMaxPagesPerDocument = 100;
 
 struct DocumentPaths {
     std::filesystem::path documents_dir;  // data/documentos
@@ -40,11 +41,14 @@ public:
     //   {id, tipo, titulo, descripcion, titulo_efectivo, descripcion_efectiva,
     //    casas: [{casa_id, titulo, orden, descripcion_corta, descripcion_corta_efectiva,
     //             fotos_eleccion: {distribucion: id|null, fotos: [id]},
-    //             fotos_efectivas: {distribucion: id, fotos: [{id, url_min}]}}],
+    //             fotos_efectivas: {distribucion: id, fotos: [{id, url_min}]},
+    //             y solo en catalogo_casa: paginas: [{distribucion, fotos: [id]}],
+    //             paginas_efectivas: [{tipo: "ficha"|"fotos", distribucion, fotos: [{id, url_min}]}]}],
     //    portada: null | {origen: "subida"|"casa", foto_id, url}, formatos_preferidos, creado, actualizado}
     Json get(std::int64_t id) const;
 
     // Flyer: {tipo: "flyer", casa_id, titulo?, descripcion?}.
+    // Catálogo de una casa: {tipo: "catalogo_casa", casa_id, titulo?, descripcion?}; nace con las páginas automáticas.
     // Catálogo: {tipo: "catalogo", titulo, descripcion?, casas: [{casa_id, descripcion_corta?}], formatos_preferidos?}.
     // ValidationFailed con `fields` si algo no es válido.
     Json create(const Json& payload);
@@ -70,6 +74,10 @@ public:
     // casa no pertenece al documento. Devuelve el documento completo.
     Json set_house_photos(std::int64_t id, std::int64_t house_id, const Json& payload);
 
+    // Páginas de un catálogo de una casa: {paginas: [{distribucion: id, fotos: [id]}]} o {automatica: true}.
+    // Una foto no puede estar en dos páginas. ValidationFailed si algo no es válido. Devuelve el documento completo.
+    Json set_pages(std::int64_t id, const Json& payload);
+
     // Archivo servible de la portada subida (opt) o vacío si no existe.
     std::filesystem::path cover_file(std::int64_t id) const;
 
@@ -80,7 +88,10 @@ private:
     struct Parsed;
     Parsed parse(const Json& payload, bool creating, const std::string& type) const;
     std::vector<std::int64_t> house_photo_ids(std::int64_t house_id) const;
-    Json effective_photos(std::int64_t house_id, const Json& choice) const;
+    static Json parse_pages(const std::string& raw);
+    Json effective_pages(std::int64_t house_id, const Json& pages) const;
+    Json automatic_pages(std::int64_t house_id) const;
+    void store_pages(std::int64_t doc_id, std::int64_t house_id, const Json& pages);
     void write_houses(std::int64_t doc_id, const Parsed& p);
     void drop_cover_if_invalid(std::int64_t doc_id);
     std::filesystem::path doc_dir(std::int64_t id) const;

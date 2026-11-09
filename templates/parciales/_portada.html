@@ -12,7 +12,7 @@
 </div>
 <div class="panel">
 {% include "_logo.html" %}
-{% if casas %}
+{% if casas and not documento.es_catalogo_casa %}
   <span class="cantidad">{{ documento.casas_texto }}</span>
 {% endif %}
   <h1 class="titulo">{{ documento.titulo }}</h1>

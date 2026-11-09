@@ -81,6 +81,44 @@ const std::vector<Migration>& app_migrations() {
          "  datos TEXT NOT NULL,"
          "  modificado TEXT NOT NULL"
          ");"},
+        // documento admite el tipo 'catalogo_casa' y documento_casa pasa a guardar una lista de páginas de
+        // fotos. SQLite no cambia un CHECK: se recrean las dos tablas (documento_casa primero, para que
+        // borrar documento no dispare la cascada). distribucion y fotos se conservan sin uso.
+        {8,
+         "CREATE TABLE documento_nuevo ("
+         "  id INTEGER PRIMARY KEY AUTOINCREMENT,"
+         "  tipo TEXT NOT NULL CHECK (tipo IN ('flyer', 'catalogo', 'catalogo_casa')),"
+         "  titulo TEXT,"
+         "  descripcion TEXT,"
+         "  portada_foto_id INTEGER REFERENCES foto (id) ON DELETE SET NULL,"
+         "  portada_propia INTEGER NOT NULL DEFAULT 0 CHECK (portada_propia IN (0, 1)),"
+         "  formatos_preferidos TEXT NOT NULL DEFAULT '[]',"
+         "  creado TEXT NOT NULL,"
+         "  actualizado TEXT NOT NULL"
+         ");"
+         "INSERT INTO documento_nuevo (id, tipo, titulo, descripcion, portada_foto_id, portada_propia, "
+         "  formatos_preferidos, creado, actualizado) "
+         "SELECT id, tipo, titulo, descripcion, portada_foto_id, portada_propia, formatos_preferidos, creado, "
+         "  actualizado FROM documento;"
+         "CREATE TABLE documento_casa_nueva ("
+         "  documento_id INTEGER NOT NULL REFERENCES documento_nuevo (id) ON DELETE CASCADE,"
+         "  casa_id INTEGER NOT NULL REFERENCES casa (id) ON DELETE CASCADE,"
+         "  orden INTEGER NOT NULL,"
+         "  descripcion_corta TEXT,"
+         "  distribucion TEXT,"
+         "  fotos TEXT NOT NULL DEFAULT '[]',"
+         "  paginas TEXT NOT NULL DEFAULT '[{\"distribucion\":null,\"fotos\":[]}]',"
+         "  PRIMARY KEY (documento_id, casa_id)"
+         ");"
+         "INSERT INTO documento_casa_nueva (documento_id, casa_id, orden, descripcion_corta, distribucion, fotos, paginas) "
+         "SELECT documento_id, casa_id, orden, descripcion_corta, distribucion, fotos, "
+         "  json_array(json_object('distribucion', distribucion, 'fotos', json(fotos))) FROM documento_casa;"
+         "DROP TABLE documento_casa;"
+         "DROP TABLE documento;"
+         "ALTER TABLE documento_nuevo RENAME TO documento;"
+         "ALTER TABLE documento_casa_nueva RENAME TO documento_casa;"
+         "CREATE INDEX idx_documento_actualizado ON documento (actualizado);"
+         "CREATE INDEX idx_documento_casa_casa ON documento_casa (casa_id);"},
     };
     return migrations;
 }

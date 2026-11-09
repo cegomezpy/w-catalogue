@@ -91,6 +91,12 @@ void register_document_routes(httplib::Server& server, DocumentService& document
                    });
                });
 
+    server.Put(R"(/api/documentos/(\d+)/paginas)", [&documents](const httplib::Request& req, httplib::Response& res) {
+        Json body;
+        if (!parse_body(req, res, body)) return;
+        run_guarded(res, [&] { send_json(res, documents.set_pages(std::stoll(req.matches[1]), body)); });
+    });
+
     server.Get(R"(/api/casas/(\d+)/documentos)", [&documents](const httplib::Request& req, httplib::Response& res) {
         run_guarded(res, [&] { send_json(res, documents.for_house(std::stoll(req.matches[1]))); });
     });

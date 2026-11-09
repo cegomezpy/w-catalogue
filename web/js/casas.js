@@ -387,6 +387,14 @@
         } catch (e) { /* notificado */ }
       },
 
+      async createSingleHouseCatalog() {
+        try {
+          const doc = await window.api.post('/documentos', window.paginasCasa.newDocumentPayload(this.id));
+          window.notify('Catálogo de una casa creado', 'ok');
+          window.location.hash = '#/documentos/' + doc.id;
+        } catch (e) { /* notificado */ }
+      },
+
       async remove() {
         this.confirmingDelete = false;
         clearTimeout(this.draftTimer);

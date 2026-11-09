@@ -1,6 +1,12 @@
 {% include "parciales/_inicio.html" %}
+{% if documento.con_portada %}
 {% include "parciales/_portada.html" %}
+{% endif %}
 {% for casa in casas %}
+{% if casa.tipo_pagina == "fotos" %}
+{% include "parciales/_pagina_fotos.html" %}
+{% else %}
 {% include "parciales/_pagina_casa.html" %}
+{% endif %}
 {% endfor %}
 {% include "parciales/_fin.html" %}

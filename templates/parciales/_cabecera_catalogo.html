@@ -1,4 +1,10 @@
+{% if documento.es_catalogo_casa %}
+<div class="cabecera-catalogo">
+  <span class="catalogo-pagina">{{ casa.pagina_texto }}</span>
+</div>
+{% else %}
 <div class="cabecera-catalogo">
   <span class="catalogo-titulo">{{ documento.titulo }}</span>
   <span class="catalogo-pagina">{{ casa.pagina }} / {{ documento.total_casas }}</span>
 </div>
+{% endif %}

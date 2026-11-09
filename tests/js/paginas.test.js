@@ -29,4 +29,13 @@ assert.strictEqual(previewPage(['casa'], [0], 0), null);
 assert.strictEqual(previewPage([], [], 0), null);
 assert.strictEqual(previewPage(null, null, 0), null);
 
+// catálogo de una casa: portada y tres páginas (ficha y dos de fotos), numeradas sin contar la portada
+const single = ['portada', 'casa', 'fotos', 'fotos'];
+assert.strictEqual(previewPage(single, [0, 1350, 2700, 4050], 0, true).label, 'Portada');
+assert.strictEqual(previewPage(single, [0, 1350, 2700, 4050], 1, true).label, 'Página 1 de 3');
+assert.strictEqual(previewPage(single, [0, 1350, 2700, 4050], 3, true).label, 'Página 3 de 3');
+// sin portada, con una sola página no hace falta selector; con varias sí
+assert.strictEqual(previewPage(['casa'], [0], 0, true), null);
+assert.strictEqual(previewPage(['casa', 'fotos'], [0, 1350], 1, true).label, 'Página 2 de 2');
+
 console.log('paginas.test.js: casos correctos');

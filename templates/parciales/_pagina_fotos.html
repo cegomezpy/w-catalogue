@@ -1,0 +1,13 @@
+{# Página de fotos de un catálogo de una casa (todas menos la primera): la zona de fotos, el título reducido y el
+   pie de contacto. No repite precio, datos ni badges. La numeración "X de N" va sobre la foto, como en la ficha. #}
+<section class="pagina casa-fotos" style="width: {{ formato.ancho }}px; height: {{ formato.alto }}px; --lineas: {{ formato.lineas_descripcion }}" data-lineas="{{ formato.lineas_descripcion }}">
+{% include "_fotos.html" %}
+{% include "_cabecera_catalogo.html" %}
+<div class="cabecera">
+  <h1 class="titulo">{{ casa.titulo }}</h1>
+</div>
+{% if casa.pie_texto %}
+<p class="pie-texto">{{ casa.pie_texto }}</p>
+{% endif %}
+{% include "_contacto.html" %}
+</section>

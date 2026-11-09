@@ -4,7 +4,7 @@
 {% include "_fotos.html" %}
 {% include "_etiquetas.html" %}
 {% include "_precio.html" %}
-{% if documento.es_catalogo %}
+{% if documento.es_catalogo or documento.es_catalogo_casa %}
 {% include "_cabecera_catalogo.html" %}
 {% endif %}
 {% include "_cabecera.html" %}

@@ -103,6 +103,26 @@ a { color: inherit; }
 }
 .formato-landscape-16x9 .casa > .cabecera { margin-top: var(--esp); }
 
+/* ---------- Página de fotos (catálogo de una casa, páginas 2 en adelante) ---------- */
+.casa-fotos {
+  --titulo-lineas: 2;
+  grid-template-columns: var(--esp) minmax(0, 1fr) var(--esp);
+  grid-template-rows: minmax(0, 1fr) auto auto auto;
+  grid-template-areas:
+    "fotos fotos fotos"
+    ". cabecera ."
+    ". pietexto ."
+    "pie pie pie";
+}
+/* texto libre del pie de página, sobre la banda de contacto */
+.casa-fotos > .pie-texto {
+  grid-area: pietexto; margin: 0 0 var(--hueco); text-align: center;
+  font-size: var(--t-texto); line-height: 1.35; overflow-wrap: anywhere;
+}
+.casa-fotos > .cabecera { margin: var(--hueco) 0; }
+/* encabezado reducido: el título a la mitad de tamaño que en la ficha */
+.casa-fotos > .cabecera .titulo { font-size: calc(var(--t-titulo) * .5 * var(--titulo-escala, 1)); }
+
 /* ---------- Zona de fotos ---------- */
 .zona-fotos {
   grid-area: fotos;

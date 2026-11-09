@@ -94,6 +94,9 @@ Json DocumentContextBuilder::icon(const std::string& name) const {
 DocumentSnapshot DocumentContextBuilder::snapshot(std::int64_t document_id, RenderMode mode) const {
     const Json doc = documents_.get(document_id);
     const bool is_flyer = doc["tipo"] == "flyer";
+    const bool is_single_house_catalog = doc["tipo"] == "catalogo_casa";
+    // el flyer y el catálogo de una casa pueden tener título y descripción propios
+    const bool own_text = doc["tipo"] != "catalogo";
     const bool exporting = mode == RenderMode::Export;
     if (exporting && doc["casas"].empty()) {
         throw ValidationFailed({{"casas", "El catálogo no tiene casas; agregue al menos una para exportarlo"}});
@@ -101,7 +104,8 @@ DocumentSnapshot DocumentContextBuilder::snapshot(std::int64_t document_id, Rend
 
     DocumentSnapshot snap;
     std::vector<Json> full_houses;  // para ubicar la foto de portada
-    Json houses = Json::array();
+    Json houses = Json::array();  // una entrada por página de casa (un catálogo de una casa repite la casa)
+    int house_count = 0;
     const std::string currency_default = settings_.value("general.moneda");
 
     for (const Json& ref : doc["casas"]) {
@@ -110,11 +114,12 @@ DocumentSnapshot DocumentContextBuilder::snapshot(std::int64_t document_id, Rend
 
         Json c;
         c["id"] = house["id"];
-        c["pagina"] = static_cast<int>(houses.size()) + 1;  // en el catálogo, tras la portada: "n / total"
+        c["pagina"] = ++house_count;  // en el catálogo, tras la portada: "n / total"
+        c["tipo_pagina"] = "ficha";
         // el flyer puede tener título y descripción propios; en un catálogo valen los de la casa
-        c["titulo"] = is_flyer ? doc["titulo_efectivo"] : house["titulo"];
-        c["descripcion"] = is_flyer ? doc["descripcion_efectiva"] : house["descripcion"];
-        c["descripcion_corta"] = is_flyer ? Json(make_short_description(doc["descripcion_efectiva"].get<std::string>()))
+        c["titulo"] = own_text ? doc["titulo_efectivo"] : house["titulo"];
+        c["descripcion"] = own_text ? doc["descripcion_efectiva"] : house["descripcion"];
+        c["descripcion_corta"] = own_text ? Json(make_short_description(doc["descripcion_efectiva"].get<std::string>()))
                                           : ref["descripcion_corta_efectiva"];
 
         c["operacion_texto"] = house["operacion"] == "venta"      ? Json("En venta")
@@ -161,29 +166,52 @@ DocumentSnapshot DocumentContextBuilder::snapshot(std::int64_t document_id, Rend
         c["badges"] = badges;
         c["badges_total"] = badges.size();
         c["badges_restantes"] = 0;
+        c["pie_texto"] = "";
 
         // solo las fotos de los huecos (ya resueltas por el servicio): ni se muestran ni se copian las demás
-        Json photos = Json::array();
-        const Json& effective = ref["fotos_efectivas"];
-        for (const Json& slot : effective["fotos"]) {
-            const auto found = std::find_if(house["fotos"].begin(), house["fotos"].end(),
-                                            [&](const Json& f) { return f["id"] == slot["id"]; });
-            if (found == house["fotos"].end()) continue;
-            const Json& p = *found;
-            const std::int64_t pid = p["id"].get<std::int64_t>();
-            std::string src = p["url_opt"].get<std::string>();
-            if (exporting) {
-                src = "assets/fotos/" + std::to_string(pid) + ".jpg";
-                snap.assets.push_back({photos_dir_ / std::to_string(house["id"].get<std::int64_t>()) /
-                                           (std::to_string(pid) + "_opt.jpg"),
-                                       "fotos/" + std::to_string(pid) + ".jpg"});
+        auto page_photos = [&](const Json& effective) {
+            Json photos = Json::array();
+            for (const Json& slot : effective["fotos"]) {
+                const auto found = std::find_if(house["fotos"].begin(), house["fotos"].end(),
+                                                [&](const Json& f) { return f["id"] == slot["id"]; });
+                if (found == house["fotos"].end()) continue;
+                const Json& p = *found;
+                const std::int64_t pid = p["id"].get<std::int64_t>();
+                std::string src = p["url_opt"].get<std::string>();
+                if (exporting) {
+                    src = "assets/fotos/" + std::to_string(pid) + ".jpg";
+                    snap.assets.push_back({photos_dir_ / std::to_string(house["id"].get<std::int64_t>()) /
+                                               (std::to_string(pid) + "_opt.jpg"),
+                                           "fotos/" + std::to_string(pid) + ".jpg"});
+                }
+                photos.push_back(Json{{"src", src}, {"ancho", p["ancho"]}, {"alto", p["alto"]}, {"pie", p["pie"].get<std::string>().empty() ? Json(nullptr) : p["pie"]}});
             }
-            photos.push_back(Json{{"src", src}, {"ancho", p["ancho"]}, {"alto", p["alto"]}, {"pie", p["pie"].get<std::string>().empty() ? Json(nullptr) : p["pie"]}});
+            return photos;
+        };
+        auto set_photos = [&](Json& entry, const Json& effective) {
+            Json photos = page_photos(effective);
+            entry["distribucion"] = effective["distribucion"];
+            entry["foto_principal"] = photos.empty() ? Json(nullptr) : photos[0];
+            entry["fotos"] = std::move(photos);
+        };
+
+        if (!is_single_house_catalog) {
+            set_photos(c, ref["fotos_efectivas"]);
+            houses.push_back(std::move(c));
+            continue;
         }
-        c["fotos"] = photos;
-        c["distribucion"] = effective["distribucion"];
-        c["foto_principal"] = photos.empty() ? Json(nullptr) : photos[0];
-        houses.push_back(std::move(c));
+        // catálogo de una casa: una entrada por página, la primera con la ficha y las demás solo con fotos
+        const Json& pages = ref["paginas_efectivas"];
+        for (std::size_t i = 0; i < pages.size(); ++i) {
+            Json entry = c;
+            entry["pagina"] = static_cast<int>(i) + 1;  // la portada no cuenta
+            entry["pagina_texto"] = std::to_string(i + 1) + " de " + std::to_string(pages.size());
+            entry["tipo_pagina"] = i == 0 ? "ficha" : "fotos";
+            const std::string footer = pages[i].value("pie", "");
+            entry["pie_texto"] = i == 0 ? std::string() : footer;
+            set_photos(entry, pages[i]);
+            houses.push_back(std::move(entry));
+        }
     }
 
     // portada del catálogo
@@ -257,9 +285,12 @@ DocumentSnapshot DocumentContextBuilder::snapshot(std::int64_t document_id, Rend
     snap.context = Json{{"documento", Json{{"id", doc["id"]},
                                             {"tipo", doc["tipo"]},
                                             {"es_flyer", is_flyer},
-                                            {"es_catalogo", !is_flyer},
-                                            {"casas_texto", houses.size() == 1 ? "1 propiedad" : std::to_string(houses.size()) + " propiedades"},
-                                            {"total_casas", houses.size()},
+                                            {"es_catalogo", doc["tipo"] == "catalogo"},
+                                            {"es_catalogo_casa", is_single_house_catalog},
+                                            {"con_portada", doc["tipo"] == "catalogo" || (is_single_house_catalog && !cover.is_null())},
+                                            {"casas_texto", house_count == 1 ? "1 propiedad" : std::to_string(house_count) + " propiedades"},
+                                            {"total_casas", house_count},
+                                            {"total_paginas", houses.size()},
                                             {"titulo", doc["titulo_efectivo"]},
                                             {"descripcion", doc["descripcion_efectiva"].get<std::string>().empty()
                                                                 ? Json(nullptr)

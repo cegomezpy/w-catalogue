@@ -1,6 +1,6 @@
 // Documentos: lista, creación de flyers y catálogos, editor con vista previa por formato y panel Exportar.
 (function () {
-  const TIPOS = { flyer: 'Flyer', catalogo: 'Catálogo' };
+  const TIPOS = { flyer: 'Flyer', catalogo: 'Catálogo', catalogo_casa: 'Catálogo de una casa' };
   const MOTIVOS_PDF = {
     edge_no_encontrado: 'No se encontró Microsoft Edge en este equipo.',
     tiempo_agotado: 'Edge tardó demasiado en generar el PDF.',
@@ -19,8 +19,9 @@
       docs: [],
       houses: [],
       listLoaded: false,
-      creating: null, // null | 'flyer' | 'catalogo'
+      creating: null, // null | 'flyer' | 'catalogo' | 'catalogo_casa'
       newFlyerHouse: '',
+      newSingleHouse: '',
       newCatTitle: '',
       newCatHouses: {},
       busy: false,
@@ -85,6 +86,7 @@
       startCreate(kind) {
         this.creating = this.creating === kind ? null : kind;
         this.newFlyerHouse = this.houses.length ? String(this.houses[0].id) : '';
+        this.newSingleHouse = this.newFlyerHouse;
         this.newCatTitle = '';
         this.newCatHouses = {};
         this.errors = {};
@@ -105,6 +107,19 @@
         try {
           const doc = await window.api.post('/documentos', { tipo: 'flyer', casa_id: houseId });
           window.notify('Flyer creado', 'ok');
+          window.location.hash = '#/documentos/' + doc.id;
+        } catch (e) { /* notificado */ } finally {
+          this.busy = false;
+        }
+      },
+
+      async createSingleHouse() {
+        const payload = window.paginasCasa.newDocumentPayload(this.newSingleHouse);
+        if (!payload) return;
+        this.busy = true;
+        try {
+          const doc = await window.api.post('/documentos', payload);
+          window.notify('Catálogo de una casa creado', 'ok');
           window.location.hash = '#/documentos/' + doc.id;
         } catch (e) { /* notificado */ } finally {
           this.busy = false;
@@ -183,6 +198,9 @@
 
       isFlyer() { return this.doc && this.doc.tipo === 'flyer'; },
       isCatalog() { return this.doc && this.doc.tipo === 'catalogo'; },
+      isSingleHouse() { return !!this.doc && this.doc.tipo === 'catalogo_casa'; },
+      // el flyer y el catálogo de una casa heredan título y descripción de la casa
+      inheritsText() { return this.isFlyer() || this.isSingleHouse(); },
       markDirty() { this.dirty = true; },
 
       payload() {
@@ -268,6 +286,7 @@
         for (const c of this.doc.casas) {
           try {
             const h = await window.api.get('/casas/' + c.casa_id, { silent: true });
+            if (this.isSingleHouse()) this.inherit = { titulo: h.titulo, descripcion: h.descripcion };
             all[c.casa_id] = h.fotos;
             if (h.fotos.length) out.push({ casa_id: c.casa_id, titulo: h.titulo, fotos: h.fotos });
           } catch (e) { /* la casa pudo borrarse */ }
@@ -329,6 +348,57 @@
         const dist = c.fotos_eleccion.distribucion !== null ? c.fotos_eleccion.distribucion : c.fotos_efectivas.distribucion;
         this.slotOpen = null;
         await this.saveHousePhotos(casaId, dist, ids);
+      },
+
+      // ---- páginas del catálogo de una casa ----
+      // Lo que se ve de cada página: {tipo, distribucion, fotos: [{id, url_min}]}.
+      pages() { return this.isSingleHouse() && this.doc.casas.length ? this.doc.casas[0].paginas_efectivas : []; },
+      pageTitle(i) { return window.paginasCasa.pageTitle(i); },
+      housePhotoIds() { return this.isSingleHouse() ? (this.casaFotos[this.doc.casas[0].casa_id] || []).map((f) => f.id) : []; },
+      slotPageOpen: null, // null | {page, slot}: hueco cuya tira de fotos está desplegada
+      async savePages(next) {
+        if (!next) return;
+        try {
+          this.doc = await window.api.put('/documentos/' + this.id + '/paginas', { paginas: next }); // sin applyDoc
+          this.slotPageOpen = null;
+          this.refreshPreview();
+        } catch (e) { /* notificado por api.js */ }
+      },
+      currentPages() { return window.paginasCasa.fromEffective(this.pages()); },
+      addPage() { return this.savePages(window.paginasCasa.addPage(this.currentPages(), this.housePhotoIds())); },
+      removePage(i) {
+        if (this.pages().length <= 1) return;
+        return this.savePages(window.paginasCasa.removePage(this.currentPages(), i));
+      },
+      addPhotoPages() { return this.savePages(window.paginasCasa.addPhotoPages(this.currentPages(), this.housePhotoIds())); },
+      freePhotoCount() { return window.paginasCasa.freePhotos(this.currentPages(), this.housePhotoIds()).length; },
+      // el pie se guarda al salir del campo (change), no en cada tecla
+      setFooter(i, text) { return this.savePages(window.paginasCasa.setFooter(this.currentPages(), i, text)); },
+      movePage(i, delta) { return this.savePages(window.paginasCasa.movePage(this.currentPages(), i, delta)); },
+      setPageDistribution(i, id) {
+        return this.savePages(window.paginasCasa.setDistribution(this.currentPages(), i, id, this.distribuciones));
+      },
+      async autoPages() {
+        try {
+          this.doc = await window.api.put('/documentos/' + this.id + '/paginas', { automatica: true });
+          this.slotPageOpen = null;
+          this.refreshPreview();
+        } catch (e) { /* notificado */ }
+      },
+      togglePageSlot(page, slot) {
+        const same = this.slotPageOpen && this.slotPageOpen.page === page && this.slotPageOpen.slot === slot;
+        this.slotPageOpen = same ? null : { page, slot };
+      },
+      pageSlotOpen(page, slot) { return !!this.slotPageOpen && this.slotPageOpen.page === page && this.slotPageOpen.slot === slot; },
+      pageStripOpen(page) { return !!this.slotPageOpen && this.slotPageOpen.page === page; },
+      photoTakenInPages(photoId) {
+        const o = this.slotPageOpen;
+        return !!o && window.paginasCasa.usedPhotos(this.currentPages(), o).has(photoId);
+      },
+      choosePageSlotPhoto(photoId) {
+        const o = this.slotPageOpen;
+        if (!o) return;
+        return this.savePages(window.paginasCasa.setSlot(this.currentPages(), o.page, o.slot, photoId));
       },
 
       coverPhotoId() {
@@ -393,14 +463,14 @@
           if (doc) pages = Array.from(doc.querySelectorAll('.pagina'));
         } catch (e) { /* about:blank u otro origen: sin páginas */ }
         this.previewPages = {
-          kinds: pages.map((p) => (p.classList.contains('portada') ? 'portada' : 'casa')),
+          kinds: pages.map((p) => (p.classList.contains('portada') ? 'portada' : p.classList.contains('casa-fotos') ? 'fotos' : 'casa')),
           tops: pages.map((p) => p.offsetTop),
         };
         this.showPreviewPage(this.previewPageIndex);
       },
 
       showPreviewPage(index) {
-        const nav = window.previewPage(this.previewPages.kinds, this.previewPages.tops, index);
+        const nav = window.previewPage(this.previewPages.kinds, this.previewPages.tops, index, this.isSingleHouse());
         this.previewNav = nav;
         this.previewPageIndex = nav ? nav.index : 0;
         try {

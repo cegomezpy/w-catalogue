@@ -376,11 +376,11 @@ Json HouseService::update(std::int64_t id, const Json& payload) {
 void HouseService::remove(std::int64_t id) {
     {
         Transaction tx(db_);
-        // los flyers de esta casa se quedarían sin casa: se eliminan antes de que la cascada
+        // los flyers y catálogos de una casa de esta casa se quedarían sin casa: se eliminan antes de que la cascada
         // quite la fila de documento_casa; los catálogos solo pierden esa fila
         {
             Statement flyers = db_.prepare(
-                "DELETE FROM documento WHERE tipo = 'flyer' AND id IN "
+                "DELETE FROM documento WHERE tipo IN ('flyer', 'catalogo_casa') AND id IN "
                 "(SELECT documento_id FROM documento_casa WHERE casa_id = ?)");
             flyers.bind(1, id);
             flyers.step();

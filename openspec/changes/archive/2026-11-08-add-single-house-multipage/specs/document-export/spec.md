@@ -1,0 +1,30 @@
+## MODIFIED Requirements
+
+### Requirement: Estructura de páginas
+Un flyer SHALL ocupar exactamente una página en cada formato. Un catálogo de varias casas SHALL tener una página de portada (título, descripción, portada y contacto) seguida de una página por casa. Un catálogo de una casa SHALL tener la portada opcional seguida de las páginas definidas por el usuario, cada una en una página de salida, numeradas "X de N" contando solo las páginas de la casa. Ningún contenido SHALL desbordarse a otra página.
+
+El título, el precio, la franja de datos clave y la banda de contacto SHALL verse siempre completos. Si el contenido de una página no cabe, el sistema SHALL liberar espacio en este orden:
+1. acortar la descripción por líneas completas, terminando en "…";
+2. reducir los badges visibles, resumiendo los sobrantes como "+N".
+
+El número de badges SHALL limitarse además al máximo del formato.
+
+#### Scenario: Flyer con muchos badges
+- **WHEN** una casa tiene 14 badges y el formato admite 8
+- **THEN** el flyer muestra como mucho 8 badges y un indicador "+N" con los restantes, en una sola página
+
+#### Scenario: Descripción larga con badges
+- **WHEN** una casa tiene una descripción de 1500 caracteres y 6 badges, y se ve en Instagram 4:5
+- **THEN** la descripción se acorta con "…" y los 6 badges, el precio, los datos y el contacto se ven completos
+
+#### Scenario: Casa con todo al máximo
+- **WHEN** una casa tiene título largo, todos los datos clave, 14 badges largos y una descripción de 1500 caracteres
+- **THEN** la página muestra completos el título, el precio, los datos y el contacto, la descripción acortada y los badges que quepan seguidos de "+N", sin que nada quede cortado a media línea
+
+#### Scenario: Igual en PDF
+- **WHEN** el usuario exporta esa misma casa a PDF
+- **THEN** el PDF muestra el mismo reparto de descripción y badges que la vista previa
+
+#### Scenario: Catálogo de una casa con tres páginas
+- **WHEN** se exporta el catálogo de una casa con portada y tres páginas
+- **THEN** el HTML y el PDF tienen cuatro páginas y las de la casa se numeran "1 de 3", "2 de 3" y "3 de 3"

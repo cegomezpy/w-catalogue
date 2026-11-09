@@ -13,6 +13,7 @@
   <script src="/js/coords.js"></script>
   <script src="/js/contraste.js"></script>
   <script src="/js/paginas.js"></script>
+  <script src="/js/paginas-casa.js"></script>
   <script src="/js/borrador.js"></script>
   <script src="/js/fotos.js"></script>
   <script src="/js/casas.js"></script>
@@ -542,6 +543,7 @@
             <template x-if="id != null">
               <div class="actions">
               <button type="button" class="btn" id="btn-crear-flyer" @click="createFlyer()">Crear flyer</button>
+              <button type="button" class="btn" id="btn-crear-catalogo-casa" @click="createSingleHouseCatalog()">Crear catálogo de la casa</button>
               <button type="button" class="btn danger-outline" id="btn-eliminar-casa" @click="askDelete()">Eliminar casa</button>
               </div>
             </template>
@@ -726,6 +728,7 @@
             </div>
             <div class="head-actions">
               <button type="button" class="btn" id="btn-nuevo-flyer" @click="startCreate('flyer')">Nuevo flyer</button>
+              <button type="button" class="btn" id="btn-nuevo-catalogo-casa" @click="startCreate('catalogo_casa')">Catálogo de una casa</button>
               <button type="button" class="btn primary" id="btn-nuevo-catalogo" @click="startCreate('catalogo')">Nuevo catálogo</button>
             </div>
           </div>
@@ -742,6 +745,24 @@
               </div>
               <div class="actions">
                 <button type="button" class="btn primary" id="btn-crear-flyer-ok" @click="createFlyer()" :disabled="busy || !newFlyerHouse">Crear flyer</button>
+                <button type="button" class="btn" @click="creating = null">Cancelar</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" id="crear-catalogo-casa" x-show="creating === 'catalogo_casa'">
+            <h2>Nuevo catálogo de una casa</h2>
+            <p class="muted">Varias páginas de una sola casa, cada una con sus fotos. Las páginas se reparten solas y se pueden editar después.</p>
+            <p class="muted" x-show="!houses.length">Primero registra una casa en la sección Casas.</p>
+            <div x-show="houses.length">
+              <div class="field">
+                <label for="nuevo-casa-casa">Casa</label>
+                <select id="nuevo-casa-casa" x-model="newSingleHouse">
+                  <template x-for="h in houses" :key="h.id"><option :value="String(h.id)" x-text="h.titulo"></option></template>
+                </select>
+              </div>
+              <div class="actions">
+                <button type="button" class="btn primary" id="btn-crear-catalogo-casa-ok" @click="createSingleHouse()" :disabled="busy || !newSingleHouse">Crear catálogo</button>
                 <button type="button" class="btn" @click="creating = null">Cancelar</button>
               </div>
             </div>
@@ -803,15 +824,15 @@
                 <div class="field">
                   <label for="doc-titulo">Título</label>
                   <input type="text" id="doc-titulo" x-model="form.titulo" maxlength="200" @input="markDirty()"
-                         :placeholder="isFlyer() ? inherit.titulo : ''" :class="{ invalid: err('titulo') }">
-                  <p class="hint" x-show="isFlyer()">Si lo dejas vacío, se usa el título de la casa.</p>
+                         :placeholder="inheritsText() ? inherit.titulo : ''" :class="{ invalid: err('titulo') }">
+                  <p class="hint" x-show="inheritsText()">Si lo dejas vacío, se usa el título de la casa.</p>
                   <p class="field-error" x-show="err('titulo')" x-text="err('titulo')"></p>
                 </div>
                 <div class="field">
                   <label for="doc-descripcion">Descripción</label>
                   <textarea id="doc-descripcion" rows="4" x-model="form.descripcion" maxlength="5000" @input="markDirty()"
-                            :placeholder="isFlyer() ? inherit.descripcion : ''"></textarea>
-                  <p class="hint" x-show="isFlyer()">Si la dejas vacía, se usa la descripción de la casa.</p>
+                            :placeholder="inheritsText() ? inherit.descripcion : ''"></textarea>
+                  <p class="hint" x-show="inheritsText()">Si la dejas vacía, se usa la descripción de la casa.</p>
                 </div>
               </div>
 
@@ -845,7 +866,7 @@
               </div>
 
               <!-- Portada del catálogo -->
-              <div class="card" id="portada-catalogo" x-show="isCatalog()">
+              <div class="card" id="portada-catalogo" x-show="isCatalog() || isSingleHouse()">
                 <h2>Portada</h2>
                 <p class="muted">Opcional. Sube una imagen o elige una foto de las casas incluidas.</p>
                 <div class="actions">
@@ -871,8 +892,58 @@
                 </template>
               </div>
 
+              <!-- Páginas del catálogo de una casa: cada una con su distribución y sus fotos -->
+              <div class="card" id="paginas-casa" x-show="isSingleHouse() && distribuciones.length">
+                <h2>Páginas</h2>
+                <p class="muted">La primera página lleva la ficha completa; las demás, solo fotos. Una foto aparece una sola vez en el documento. La portada es opcional.</p>
+                <div class="actions">
+                  <button type="button" class="btn" id="btn-pagina-nueva" @click="addPage()">Añadir página</button>
+                  <button type="button" class="btn" id="btn-paginas-fotos" :disabled="!freePhotoCount()" @click="addPhotoPages()" title="Una página con una sola foto por cada foto que aún no está en ninguna página">Añadir una página por foto libre <span x-text="'(' + freePhotoCount() + ')'"></span></button>
+                  <button type="button" class="btn" id="btn-paginas-auto" @click="autoPages()" title="Repartir las fotos de la casa en páginas de hasta 4">Automática</button>
+                </div>
+                <template x-for="(pg, i) in pages()" :key="i + '-' + pg.distribucion">
+                  <div class="fotos-casa pagina-casa">
+                    <div class="casa-doc-head">
+                      <h3 x-text="pageTitle(i)"></h3>
+                      <span class="spacer"></span>
+                      <button type="button" class="link" :disabled="i === 0" @click="movePage(i, -1)" title="Subir">&uarr;</button>
+                      <button type="button" class="link" :disabled="i === pages().length - 1" @click="movePage(i, 1)" title="Bajar">&darr;</button>
+                      <button type="button" class="link danger" :disabled="pages().length <= 1" @click="removePage(i)" :title="pages().length <= 1 ? 'Siempre queda al menos una página' : 'Quitar la página y liberar sus fotos'">Quitar</button>
+                    </div>
+                    <div class="esquemas">
+                      <template x-for="d in distribuciones" :key="d.id">
+                        <button type="button" class="esquema-btn" :class="{ selected: pg.distribucion === d.id }" :title="d.nombre" :aria-label="d.nombre" @click="setPageDistribution(i, d.id)">
+                          <span class="esquema" :data-d="d.id"><template x-for="n in d.huecos"><i></i></template></span>
+                        </button>
+                      </template>
+                    </div>
+                    <div class="field" x-show="i > 0"><label>Pie de página (opcional)</label>
+                      <input type="text" maxlength="200" :value="pg.pie" placeholder="Texto bajo las fotos, sobre el contacto" @change="setFooter(i, $event.target.value)">
+                    </div>
+                    <p class="muted" x-show="!pg.fotos.length">Sin fotos libres: la página muestra un bloque de color.</p>
+                    <div class="esquema grande" :data-d="pg.distribucion" x-show="pg.fotos.length">
+                      <template x-for="(p, s) in pg.fotos" :key="s + '-' + p.id">
+                        <button type="button" class="hueco-btn" :class="{ selected: pageSlotOpen(i, s) }" title="Pulsa para cambiar esta foto" @click="togglePageSlot(i, s)">
+                          <img :src="p.url_min" alt="">
+                        </button>
+                      </template>
+                    </div>
+                    <div x-show="pageStripOpen(i)">
+                      <p class="hint" x-text="'Elige la foto del hueco ' + (slotPageOpen ? slotPageOpen.slot + 1 : '')"></p>
+                      <div class="portada-fotos">
+                        <template x-for="p in (casaFotos[doc.casas[0].casa_id] || [])" :key="p.id">
+                          <button type="button" class="portada-opt" :class="{ usada: photoTakenInPages(p.id) }" :disabled="photoTakenInPages(p.id)" :title="photoTakenInPages(p.id) ? 'Ya está en otro hueco' : 'Usar en este hueco'" @click="choosePageSlotPhoto(p.id)">
+                            <img :src="p.url_min" alt="">
+                          </button>
+                        </template>
+                      </div>
+                    </div>
+                  </div>
+                </template>
+              </div>
+
               <!-- Fotos de cada casa: distribución y foto de cada hueco -->
-              <div class="card" id="fotos-casas" x-show="doc && doc.casas.length && distribuciones.length">
+              <div class="card" id="fotos-casas" x-show="doc && !isSingleHouse() && doc.casas.length && distribuciones.length">
                 <h2>Fotos</h2>
                 <p class="muted">Elige cómo se reparten las fotos de cada casa en este documento. No cambia el orden de las fotos de la casa ni otros documentos.</p>
                 <template x-for="c in (doc ? doc.casas : [])" :key="c.casa_id">

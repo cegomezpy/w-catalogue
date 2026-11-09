@@ -117,10 +117,13 @@ DocumentService::Parsed DocumentService::parse(const Json& payload, bool creatin
         return st.step();
     };
 
-    if (type == "flyer") {
+    if (type != "catalogo") {  // flyer y catálogo de una casa: una sola casa
+        if (type == "catalogo_casa" && payload.contains("casas") && !payload["casas"].is_null()) {
+            errors["casas"] = "El catálogo de una casa tiene una sola casa: use casa_id";
+        }
         if (creating) {
             if (!payload.contains("casa_id") || !payload["casa_id"].is_number_integer()) {
-                errors["casa_id"] = "Elija la casa del flyer";
+                errors["casa_id"] = "Elija la casa del documento";
             } else {
                 p.house_id = payload["casa_id"].get<std::int64_t>();
                 if (!existing_house(p.house_id)) errors["casa_id"] = "La casa no existe";
@@ -222,8 +225,8 @@ void DocumentService::write_houses(std::int64_t doc_id, const Parsed& p) {
 
 Json DocumentService::create(const Json& payload) {
     if (!payload.is_object() || !payload.contains("tipo") || !payload["tipo"].is_string() ||
-        (payload["tipo"] != "flyer" && payload["tipo"] != "catalogo")) {
-        throw ValidationFailed({{"tipo", "El tipo debe ser flyer o catalogo"}});
+        (payload["tipo"] != "flyer" && payload["tipo"] != "catalogo" && payload["tipo"] != "catalogo_casa")) {
+        throw ValidationFailed({{"tipo", "El tipo debe ser flyer, catalogo o catalogo_casa"}});
     }
     const std::string type = payload["tipo"].get<std::string>();
     Parsed p = parse(payload, true, type);
@@ -239,8 +242,9 @@ Json DocumentService::create(const Json& payload) {
         ins.bind(4, p.formats.dump());
         ins.step();
         id = db_.last_insert_rowid();
-        if (type == "flyer") p.houses.push_back({p.house_id, std::nullopt});
+        if (type != "catalogo") p.houses.push_back({p.house_id, std::nullopt});
         write_houses(id, p);
+        if (type == "catalogo_casa") store_pages(id, p.house_id, automatic_pages(p.house_id));
         tx.commit();
     }
     return get(id);
@@ -322,7 +326,7 @@ Json DocumentService::get(std::int64_t id) const {
     std::string first_title, first_description;
     {
         Statement st = db_.prepare(
-            "SELECT dc.casa_id, c.titulo, c.descripcion, dc.orden, dc.descripcion_corta, dc.distribucion, dc.fotos "
+            "SELECT dc.casa_id, c.titulo, c.descripcion, dc.orden, dc.descripcion_corta, dc.paginas "
             "FROM documento_casa dc "
             "JOIN casa c ON c.id = dc.casa_id WHERE dc.documento_id = ? ORDER BY dc.orden, dc.casa_id");
         st.bind(1, id);
@@ -333,22 +337,28 @@ Json DocumentService::get(std::int64_t id) const {
                 first_title = st.column_text(1);
                 first_description = description;
             }
-            Json chosen_ids = Json::parse(st.column_text(6), nullptr, false);
-            if (!chosen_ids.is_array()) chosen_ids = Json::array();
-            Json choice = {{"distribucion", st.is_null(5) ? Json(nullptr) : Json(st.column_text(5))}, {"fotos", chosen_ids}};
+            Json pages = parse_pages(st.column_text(5));
+            Json choice = Json{{"distribucion", pages[0]["distribucion"]}, {"fotos", pages[0]["fotos"]}};
             houses.push_back(Json{{"casa_id", st.column_int(0)},
                                   {"titulo", st.column_text(1)},
                                   {"orden", st.column_int(3)},
                                   {"descripcion_corta", has_short ? Json(st.column_text(4)) : Json(nullptr)},
                                   {"descripcion_corta_efectiva",
                                    has_short ? st.column_text(4) : make_short_description(description)},
-                                  {"fotos_eleccion", choice}});
+                                  {"fotos_eleccion", choice},
+                                  {"paginas", pages}});
         }
     }
-    for (Json& h : houses) h["fotos_efectivas"] = effective_photos(h["casa_id"].get<std::int64_t>(), h["fotos_eleccion"]);
+    const bool multipage = doc["tipo"] == "catalogo_casa";
+    for (Json& h : houses) {
+        Json effective = effective_pages(h["casa_id"].get<std::int64_t>(), h["paginas"]);
+        h["fotos_efectivas"] = Json{{"distribucion", effective[0]["distribucion"]}, {"fotos", effective[0]["fotos"]}};
+        if (multipage) h["paginas_efectivas"] = effective;
+        else h.erase("paginas");
+    }
     doc["casas"] = houses;
 
-    const bool is_flyer = doc["tipo"] == "flyer";
+    const bool is_flyer = doc["tipo"] != "catalogo";  // flyer y catálogo de una casa heredan el título de la casa
     doc["titulo_efectivo"] = !doc["titulo"].is_null() ? doc["titulo"] : Json(is_flyer ? first_title : "");
     doc["descripcion_efectiva"] =
         !doc["descripcion"].is_null() ? doc["descripcion"] : Json(is_flyer ? first_description : "");
@@ -379,24 +389,170 @@ std::vector<std::int64_t> DocumentService::house_photo_ids(std::int64_t house_id
     return ids;
 }
 
-// Lo que saldrá de verdad en la zona de fotos de la casa: {distribucion, fotos: [{id, url_min}]}.
-Json DocumentService::effective_photos(std::int64_t house_id, const Json& choice) const {
-    std::optional<std::string> dist;
-    if (choice["distribucion"].is_string()) dist = choice["distribucion"].get<std::string>();
-    std::vector<std::int64_t> chosen;
-    for (const Json& v : choice["fotos"]) {
-        if (v.is_number_integer()) chosen.push_back(v.get<std::int64_t>());
+// Lista de páginas guardada: [{distribucion: id|null, fotos: [id]}]. Una lista ilegible o vacía vale una página automática.
+Json DocumentService::parse_pages(const std::string& raw) {
+    Json pages = Json::parse(raw, nullptr, false);
+    Json out = Json::array();
+    if (pages.is_array()) {
+        for (const Json& p : pages) {
+            if (!p.is_object()) continue;
+            Json fotos = p.contains("fotos") && p["fotos"].is_array() ? p["fotos"] : Json::array();
+            Json dist = p.contains("distribucion") && p["distribucion"].is_string() ? p["distribucion"] : Json(nullptr);
+            std::string pie = p.contains("pie") && p["pie"].is_string() ? p["pie"].get<std::string>() : std::string();
+            out.push_back(Json{{"distribucion", dist}, {"fotos", fotos}, {"pie", pie}});
+        }
     }
-    const ResolvedPhotoSlots r = resolve_photo_slots(dist, chosen, house_photo_ids(house_id), distributions_);
-    Json photos = Json::array();
-    for (std::int64_t pid : r.photos) {
-        photos.push_back(Json{{"id", pid},
-                              {"url_min", "/media/fotos/" + std::to_string(house_id) + "/" + std::to_string(pid) + "_min.jpg"}});
+    if (out.empty()) out.push_back(Json{{"distribucion", nullptr}, {"fotos", Json::array()}, {"pie", ""}});
+    return out;
+}
+
+// Lo que saldrá de verdad en las fotos de cada página: [{tipo: "ficha"|"fotos", distribucion, fotos: [{id, url_min}]}].
+// Una foto sale en una sola página: los huecos libres no toman las fotos elegidas por otras páginas ni las ya
+// usadas en páginas anteriores. Con una sola página equivale a la resolución de siempre.
+Json DocumentService::effective_pages(std::int64_t house_id, const Json& pages) const {
+    const std::vector<std::int64_t> house_photos = house_photo_ids(house_id);
+    auto chosen_of = [](const Json& page) {
+        std::vector<std::int64_t> chosen;
+        if (!page["distribucion"].is_string()) return chosen;  // automática: la elección se ignora
+        for (const Json& v : page["fotos"]) {
+            if (v.is_number_integer()) chosen.push_back(v.get<std::int64_t>());
+        }
+        return chosen;
+    };
+
+    Json out = Json::array();
+    std::set<std::int64_t> used_before;
+    for (std::size_t i = 0; i < pages.size(); ++i) {
+        std::set<std::int64_t> reserved = used_before;
+        for (std::size_t j = 0; j < pages.size(); ++j) {
+            if (j == i) continue;
+            for (std::int64_t pid : chosen_of(pages[j])) reserved.insert(pid);
+        }
+        std::vector<std::int64_t> available;
+        for (std::int64_t pid : house_photos) {
+            if (!reserved.count(pid)) available.push_back(pid);
+        }
+        std::optional<std::string> dist;
+        if (pages[i]["distribucion"].is_string()) dist = pages[i]["distribucion"].get<std::string>();
+        const ResolvedPhotoSlots r = resolve_photo_slots(dist, chosen_of(pages[i]), available, distributions_);
+        Json photos = Json::array();
+        for (std::int64_t pid : r.photos) {
+            used_before.insert(pid);
+            photos.push_back(Json{{"id", pid},
+                                  {"url_min", "/media/fotos/" + std::to_string(house_id) + "/" + std::to_string(pid) + "_min.jpg"}});
+        }
+        out.push_back(Json{{"tipo", i == 0 ? "ficha" : "fotos"}, {"distribucion", r.distribution}, {"fotos", photos},
+                            {"pie", pages[i].value("pie", "")}});
     }
-    return Json{{"distribucion", r.distribution}, {"fotos", photos}};
+    return out;
+}
+
+// Reparto automático: trozos de hasta 4 fotos en el orden de la casa, cada uno con su distribución automática.
+// Sin fotos, una página con el hueco único y vacío.
+Json DocumentService::automatic_pages(std::int64_t house_id) const {
+    const std::vector<std::int64_t> photos = house_photo_ids(house_id);
+    Json pages = Json::array();
+    constexpr std::size_t kPerPage = 4;
+    for (std::size_t at = 0; at < photos.size(); at += kPerPage) {
+        const std::size_t n = std::min(kPerPage, photos.size() - at);
+        const PhotoDistribution& d = distributions_.automatic(n);
+        Json ids = Json::array();
+        for (std::size_t k = 0; k < n && k < static_cast<std::size_t>(d.slots); ++k) ids.push_back(photos[at + k]);
+        pages.push_back(Json{{"distribucion", d.id}, {"fotos", ids}});
+    }
+    if (pages.empty()) pages.push_back(Json{{"distribucion", distributions_.automatic(0).id}, {"fotos", Json::array()}});
+    return pages;
+}
+
+void DocumentService::store_pages(std::int64_t doc_id, std::int64_t house_id, const Json& pages) {
+    Statement up = db_.prepare("UPDATE documento_casa SET paginas = ? WHERE documento_id = ? AND casa_id = ?");
+    up.bind(1, pages.dump()).bind(2, doc_id).bind(3, house_id);
+    up.step();
+    Statement touch = db_.prepare(std::string("UPDATE documento SET actualizado = ") + kNow + " WHERE id = ?");
+    touch.bind(1, doc_id);
+    touch.step();
+}
+
+// Páginas del catálogo de una casa: {automatica: true} o {paginas: [{distribucion, fotos: [id]}]}.
+Json DocumentService::set_pages(std::int64_t id, const Json& payload) {
+    if (type_of(id) != "catalogo_casa") {
+        throw ValidationFailed({{"paginas", "Solo el catálogo de una casa tiene páginas"}});
+    }
+    if (!payload.is_object()) throw ValidationFailed({{"", "Se esperaba un objeto JSON"}});
+    std::int64_t house_id = 0;
+    {
+        Statement st = db_.prepare("SELECT casa_id FROM documento_casa WHERE documento_id = ?");
+        st.bind(1, id);
+        if (!st.step()) throw NotFoundError("El documento no tiene casa");
+        house_id = st.column_int(0);
+    }
+
+    Json pages = Json::array();
+    if (payload.contains("automatica") && payload["automatica"] == true) {
+        pages = automatic_pages(house_id);
+    } else {
+        if (!payload.contains("paginas") || !payload["paginas"].is_array() || payload["paginas"].empty()) {
+            throw ValidationFailed({{"paginas", "Hace falta al menos una página"}});
+        }
+        if (payload["paginas"].size() > static_cast<std::size_t>(kMaxPagesPerDocument)) {
+            throw ValidationFailed(
+                {{"paginas", "Un documento admite como máximo " + std::to_string(kMaxPagesPerDocument) + " páginas"}});
+        }
+        const std::vector<std::int64_t> own = house_photo_ids(house_id);
+        std::map<std::int64_t, std::size_t> seen;  // foto -> número de página donde ya está
+        std::size_t number = 0;
+        for (const Json& page : payload["paginas"]) {
+            ++number;
+            const std::string where = "Página " + std::to_string(number) + ": ";
+            if (!page.is_object() || !page.contains("distribucion") || !page["distribucion"].is_string() ||
+                !distributions_.find(page["distribucion"].get<std::string>())) {
+                throw ValidationFailed({{"paginas", where + "distribución desconocida"}});
+            }
+            const PhotoDistribution dist = *distributions_.find(page["distribucion"].get<std::string>());
+            const Json empty = Json::array();
+            const Json& photos = page.contains("fotos") ? page["fotos"] : empty;
+            if (!photos.is_array()) throw ValidationFailed({{"paginas", where + "las fotos deben ser una lista de ids"}});
+            if (photos.size() > static_cast<std::size_t>(dist.slots)) {
+                throw ValidationFailed({{"paginas", where + "hay más fotos que huecos en la distribución"}});
+            }
+            Json ids = Json::array();
+            for (const Json& v : photos) {
+                if (!v.is_number_integer()) throw ValidationFailed({{"paginas", where + "cada foto debe ser un id entero"}});
+                const std::int64_t pid = v.get<std::int64_t>();
+                if (std::find(own.begin(), own.end(), pid) == own.end()) {
+                    throw ValidationFailed({{"paginas", where + "la foto " + std::to_string(pid) + " no pertenece a la casa"}});
+                }
+                const auto dup = seen.find(pid);
+                if (dup != seen.end()) {
+                    throw ValidationFailed({{"paginas", where + "la foto " + std::to_string(pid) + " ya está en la página " +
+                                                            std::to_string(dup->second)}});
+                }
+                seen[pid] = number;
+                ids.push_back(pid);
+            }
+            std::string pie;
+            if (page.contains("pie") && !page["pie"].is_null()) {
+                if (!page["pie"].is_string()) throw ValidationFailed({{"paginas", where + "el pie debe ser texto"}});
+                pie = page["pie"].get<std::string>();
+                const auto b = pie.find_first_not_of(" \t\r\n");
+                const auto e = pie.find_last_not_of(" \t\r\n");
+                pie = b == std::string::npos ? std::string() : pie.substr(b, e - b + 1);
+                if (pie.size() > 200) throw ValidationFailed({{"paginas", where + "el pie admite como máximo 200 caracteres"}});
+            }
+            pages.push_back(Json{{"distribucion", dist.id}, {"fotos", ids}, {"pie", pie}});
+        }
+    }
+
+    Transaction tx(db_);
+    store_pages(id, house_id, pages);
+    tx.commit();
+    return get(id);
 }
 
 Json DocumentService::set_house_photos(std::int64_t id, std::int64_t house_id, const Json& payload) {
+    if (type_of(id) == "catalogo_casa") {
+        throw ValidationFailed({{"fotos", "En el catálogo de una casa las fotos se eligen por página"}});
+    }
     {
         Statement st = db_.prepare("SELECT 1 FROM documento_casa WHERE documento_id = ? AND casa_id = ?");
         st.bind(1, id).bind(2, house_id);
@@ -435,17 +591,7 @@ Json DocumentService::set_house_photos(std::int64_t id, std::int64_t house_id, c
     }
 
     Transaction tx(db_);
-    {
-        Statement up = db_.prepare("UPDATE documento_casa SET distribucion = ?, fotos = ? WHERE documento_id = ? AND casa_id = ?");
-        bind_opt_text(up, 1, dist);
-        up.bind(2, ids.dump()).bind(3, id).bind(4, house_id);
-        up.step();
-    }
-    {
-        Statement up = db_.prepare(std::string("UPDATE documento SET actualizado = ") + kNow + " WHERE id = ?");
-        up.bind(1, id);
-        up.step();
-    }
+    store_pages(id, house_id, Json::array({Json{{"distribucion", dist ? Json(*dist) : Json(nullptr)}, {"fotos", ids}}}));
     tx.commit();
     return get(id);
 }
@@ -478,13 +624,13 @@ Json DocumentService::for_house(std::int64_t house_id) const {
         out.push_back(Json{{"id", st.column_int(0)},
                            {"tipo", type},
                            {"titulo", st.column_text(2)},
-                           {"efecto", type == "flyer" ? "se_elimina" : "se_quita"}});
+                           {"efecto", type == "catalogo" ? "se_quita" : "se_elimina"}});
     }
     return out;
 }
 
 Json DocumentService::set_cover_upload(std::int64_t id, const std::uint8_t* data, std::size_t size) {
-    if (type_of(id) != "catalogo") throw ValidationFailed({{"portada", "Solo los catálogos tienen portada"}});
+    if (type_of(id) == "flyer") throw ValidationFailed({{"portada", "Solo los catálogos tienen portada"}});
 
     // decodificar y redimensionar es lo pesado: se hace sin tener la base bloqueada
     const ProcessedPhoto processed = process_photo(data, size);
@@ -520,7 +666,7 @@ Json DocumentService::set_cover_upload(std::int64_t id, const std::uint8_t* data
 }
 
 Json DocumentService::set_cover_photo(std::int64_t id, const Json& payload) {
-    if (type_of(id) != "catalogo") throw ValidationFailed({{"portada", "Solo los catálogos tienen portada"}});
+    if (type_of(id) == "flyer") throw ValidationFailed({{"portada", "Solo los catálogos tienen portada"}});
     if (!payload.is_object() || !payload.contains("foto_id") ||
         !(payload["foto_id"].is_null() || payload["foto_id"].is_number_integer())) {
         throw ValidationFailed({{"foto_id", "Indique el id de una foto, o null para quitar la portada"}});

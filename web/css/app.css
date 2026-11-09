@@ -274,7 +274,7 @@ a.btn { text-decoration: none; display: inline-block; }
 .documentos textarea { width: 100%; resize: vertical; }
 .head-actions { display: flex; gap: 10px; }
 .tag.flyer { background: #e8edf3; color: var(--accent); }
-.tag.catalogo { background: #f3e9df; color: #8a4b12; }
+.tag.catalogo, .tag.catalogo_casa { background: #f3e9df; color: #8a4b12; }
 .pick-list { max-height: 220px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; background: #fff; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .confirm-docs { flex-basis: 100%; font-size: 14px; }
@@ -323,6 +323,7 @@ a.btn { text-decoration: none; display: inline-block; }
 /* Fotos de cada casa en el editor: esquemas de distribución (mismo reparto que templates/base.css) */
 .fotos-casa { margin-top: 14px; }
 .fotos-casa h3 { margin: 0 0 6px; font-size: 14px; }
+.pagina-casa { padding-top: 12px; border-top: 1px solid var(--line, #e3e6ea); }
 .esquemas { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
 .esquema-btn { padding: 6px; min-width: 64px; display: flex; align-items: center; justify-content: center; border: 2px solid var(--line); border-radius: 8px; background: #fff; cursor: pointer; font: inherit; font-size: 13px; }
 .esquema-btn:hover { border-color: #b9c4d0; }

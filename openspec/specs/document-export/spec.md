@@ -89,7 +89,7 @@ Los documentos SHALL omitir todo bloque cuyo dato no exista, sin dejar espacios 
 - **THEN** la carpeta `assets/` de la exportación contiene solo las 3 fotos mostradas
 
 ### Requirement: Estructura de páginas
-Un flyer SHALL ocupar exactamente una página en cada formato. Un catálogo SHALL tener una página de portada (título, descripción, portada y contacto) seguida de una página por casa. Ningún contenido SHALL desbordarse a otra página.
+Un flyer SHALL ocupar exactamente una página en cada formato. Un catálogo de varias casas SHALL tener una página de portada (título, descripción, portada y contacto) seguida de una página por casa. Un catálogo de una casa SHALL tener la portada opcional seguida de las páginas definidas por el usuario, cada una en una página de salida, numeradas "X de N" contando solo las páginas de la casa. Ningún contenido SHALL desbordarse a otra página.
 
 El título, el precio, la franja de datos clave y la banda de contacto SHALL verse siempre completos. Si el contenido de una página no cabe, el sistema SHALL liberar espacio en este orden:
 1. acortar la descripción por líneas completas, terminando en "…";
@@ -112,6 +112,10 @@ El número de badges SHALL limitarse además al máximo del formato.
 #### Scenario: Igual en PDF
 - **WHEN** el usuario exporta esa misma casa a PDF
 - **THEN** el PDF muestra el mismo reparto de descripción y badges que la vista previa
+
+#### Scenario: Catálogo de una casa con tres páginas
+- **WHEN** se exporta el catálogo de una casa con portada y tres páginas
+- **THEN** el HTML y el PDF tienen cuatro páginas y las de la casa se numeran "1 de 3", "2 de 3" y "3 de 3"
 
 ### Requirement: Carpeta y nombres de salida
 Cada exportación SHALL crear una carpeta nueva dentro de la carpeta de datos, con el nombre `<fecha-hora>_<titulo-sin-tildes>_<flyer|catalogo>`. Dentro, SHALL contener un archivo por formato (`<formato>.html` y, si se generó, `<formato>.pdf`) y una carpeta `assets/`. Una exportación SHALL no sobrescribir nunca otra anterior.

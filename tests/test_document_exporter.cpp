@@ -413,3 +413,24 @@ TEST_CASE("exportar: el logo se copia a assets y el HTML lo referencia con ruta 
     CHECK(has(html, "src=\"assets/logo.png\""));
     CHECK_FALSE(has(html, "/media/logo"));
 }
+
+TEST_CASE("exportar: catalogo de una casa con portada y tres paginas da cuatro paginas en HTML y PDF") {
+    ExportEnv e("wc_exp_cc");
+    const auto h = e.house("Casa Grande");
+    std::vector<std::int64_t> ph;
+    for (int i = 0; i < 9; ++i) ph.push_back(e.photo(h));
+    const auto id = e.documents->create(Json{{"tipo", "catalogo_casa"}, {"casa_id", h}})["id"].get<std::int64_t>();
+    e.documents->set_cover_photo(id, Json{{"foto_id", ph[0]}});
+    const Json result = e.exporter->export_document(id, Json::object());
+    const fs::path folder = fs::u8path(result["carpeta"].get<std::string>());
+    CHECK(e.pdf.pages == std::vector<int>{4, 4, 4});
+    for (const Json& f : result["formatos"]) {
+        const std::string html = slurp(folder / (f["id"].get<std::string>() + ".html"));
+        CHECK(has(html, "1 de 3"));
+        CHECK(has(html, "3 de 3"));
+        CHECK(has(html, "class=\"pagina casa-fotos\""));
+        CHECK_FALSE(has(html, "/media/"));
+    }
+    // todas las fotos de las tres paginas se copian
+    for (auto pid : ph) CHECK(fs::is_regular_file(folder / "assets" / "fotos" / (std::to_string(pid) + ".jpg")));
+}
