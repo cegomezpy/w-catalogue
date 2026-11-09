@@ -226,3 +226,16 @@ TEST_CASE("catalogo de una casa: el pie de cada pagina se guarda, se recorta y s
     CHECK_THROWS_AS(e.documents->set_pages(id, Json{{"paginas", Json::array({page("una", {ph[0]}), long_page})}}),
                     ValidationFailed);
 }
+
+TEST_CASE("catalogo de una casa: el reparto automatico conserva los pies ya escritos") {
+    DocEnv e("wc_doc_cc_pie_auto");
+    const auto h = e.house("A");
+    const auto ph = add_photos(e, h, 6);
+    const std::int64_t id = single_house_doc(e, h)["id"].get<std::int64_t>();
+    Json p2 = page("una", {ph[4]});
+    p2["pie"] = "Segunda";
+    e.documents->set_pages(id, Json{{"paginas", Json::array({page("mosaico-4", {ph[0], ph[1], ph[2], ph[3]}), p2})}});
+    const Json pages = e.documents->set_pages(id, Json{{"automatica", true}})["casas"][0]["paginas_efectivas"];
+    REQUIRE(pages.size() == 2);
+    CHECK(pages[1]["pie"] == "Segunda");
+}

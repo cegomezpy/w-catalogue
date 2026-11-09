@@ -490,6 +490,11 @@ Json DocumentService::set_pages(std::int64_t id, const Json& payload) {
     Json pages = Json::array();
     if (payload.contains("automatica") && payload["automatica"] == true) {
         pages = automatic_pages(house_id);
+        // el reparto es nuevo, pero los pies ya escritos se conservan por número de página
+        const Json old_pages = get(id)["casas"][0]["paginas"];
+        for (std::size_t i = 0; i < pages.size() && i < old_pages.size(); ++i) {
+            pages[i]["pie"] = old_pages[i].value("pie", "");
+        }
     } else {
         if (!payload.contains("paginas") || !payload["paginas"].is_array() || payload["paginas"].empty()) {
             throw ValidationFailed({{"paginas", "Hace falta al menos una página"}});
