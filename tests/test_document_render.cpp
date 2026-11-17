@@ -155,7 +155,9 @@ TEST_CASE("render: 14 badges con maximo 8 muestran 8 y '+6'") {
         values.push_back(Json{{"caracteristica_id", f.id}, {"valor", true}});
     }
     const auto h = e.houses->create(Json{{"titulo", "Casa"}, {"caracteristicas", values}})["id"].get<std::int64_t>();
-    const std::string html = render(e, flyer_of(e, h), "instagram-4x5");
+    const auto id = flyer_of(e, h);
+    e.documents->set_badges_mode(id, Json{{"modo", "recortar"}});  // el tope solo vale en "recortar"
+    const std::string html = render(e, id, "instagram-4x5");
     CHECK(count(html, "class=\"badge secundario\"") == 8);
     CHECK(has(html, "<span class=\"badge mas\">+6</span>"));
     CHECK(count(html, "class=\"pagina casa\"") == 1);
@@ -247,7 +249,7 @@ TEST_CASE("render: la pagina de una casa con badges en el catalogo los muestra, 
         const std::vector<std::string> pages = pages_of(render(e, cat["id"].get<std::int64_t>(), format));
         REQUIRE(pages.size() == 3);
         CHECK_FALSE(has(pages[1], "class=\"badges\""));
-        CHECK(has(pages[2], "<div class=\"badges\" data-total=\"1\">"));
+        CHECK(has(pages[2], "<div class=\"badges\" data-total=\"1\" data-modo=\"todos\">"));
         CHECK(has(pages[2], "<span class=\"badge primario\">" + e.icons.svg("waves-ladder") +
                                 "<span class=\"texto-badge\">Piscina</span></span>"));
         // sin badges sobrantes, el "+N" queda oculto para que el script de encaje lo use si hace falta

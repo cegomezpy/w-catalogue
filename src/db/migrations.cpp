@@ -119,6 +119,10 @@ const std::vector<Migration>& app_migrations() {
          "ALTER TABLE documento_casa_nueva RENAME TO documento_casa;"
          "CREATE INDEX idx_documento_actualizado ON documento (actualizado);"
          "CREATE INDEX idx_documento_casa_casa ON documento_casa (casa_id);"},
+        // modo de badges del documento (todos | recortar | repartir); los documentos existentes quedan en 'todos'
+        {9, "ALTER TABLE documento_casa ADD COLUMN badges_modo TEXT NOT NULL DEFAULT 'todos';"},
+        // modo de descripción larga (acortar | achicar-foto | avisar); los documentos existentes quedan en 'acortar'
+        {10, "ALTER TABLE documento_casa ADD COLUMN descripcion_modo TEXT NOT NULL DEFAULT 'acortar';"},
     };
     return migrations;
 }

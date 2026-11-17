@@ -326,7 +326,7 @@ Json DocumentService::get(std::int64_t id) const {
     std::string first_title, first_description;
     {
         Statement st = db_.prepare(
-            "SELECT dc.casa_id, c.titulo, c.descripcion, dc.orden, dc.descripcion_corta, dc.paginas "
+            "SELECT dc.casa_id, c.titulo, c.descripcion, dc.orden, dc.descripcion_corta, dc.paginas, dc.badges_modo, dc.descripcion_modo "
             "FROM documento_casa dc "
             "JOIN casa c ON c.id = dc.casa_id WHERE dc.documento_id = ? ORDER BY dc.orden, dc.casa_id");
         st.bind(1, id);
@@ -346,6 +346,8 @@ Json DocumentService::get(std::int64_t id) const {
                                   {"descripcion_corta_efectiva",
                                    has_short ? st.column_text(4) : make_short_description(description)},
                                   {"fotos_eleccion", choice},
+                                  {"badges_modo", st.column_text(6)},
+                                  {"descripcion_modo", st.column_text(7)},
                                   {"paginas", pages}});
         }
     }
@@ -356,6 +358,8 @@ Json DocumentService::get(std::int64_t id) const {
         if (multipage) h["paginas_efectivas"] = effective;
         else h.erase("paginas");
     }
+    doc["badges_modo"] = houses.empty() ? Json("todos") : houses[0]["badges_modo"];
+    doc["descripcion_modo"] = houses.empty() ? Json("acortar") : houses[0]["descripcion_modo"];
     doc["casas"] = houses;
 
     const bool is_flyer = doc["tipo"] != "catalogo";  // flyer y catálogo de una casa heredan el título de la casa
@@ -399,10 +403,18 @@ Json DocumentService::parse_pages(const std::string& raw) {
             Json fotos = p.contains("fotos") && p["fotos"].is_array() ? p["fotos"] : Json::array();
             Json dist = p.contains("distribucion") && p["distribucion"].is_string() ? p["distribucion"] : Json(nullptr);
             std::string pie = p.contains("pie") && p["pie"].is_string() ? p["pie"].get<std::string>() : std::string();
-            out.push_back(Json{{"distribucion", dist}, {"fotos", fotos}, {"pie", pie}});
+            Json badges = Json::array();  // ids de característica asignados a la página
+            if (p.contains("badges") && p["badges"].is_array()) {
+                for (const Json& b : p["badges"]) {
+                    if (b.is_number_integer()) badges.push_back(b);
+                }
+            }
+            out.push_back(Json{{"distribucion", dist}, {"fotos", fotos}, {"pie", pie}, {"badges", badges}});
         }
     }
-    if (out.empty()) out.push_back(Json{{"distribucion", nullptr}, {"fotos", Json::array()}, {"pie", ""}});
+    if (out.empty()) {
+        out.push_back(Json{{"distribucion", nullptr}, {"fotos", Json::array()}, {"pie", ""}, {"badges", Json::array()}});
+    }
     return out;
 }
 
@@ -442,7 +454,8 @@ Json DocumentService::effective_pages(std::int64_t house_id, const Json& pages) 
                                   {"url_min", "/media/fotos/" + std::to_string(house_id) + "/" + std::to_string(pid) + "_min.jpg"}});
         }
         out.push_back(Json{{"tipo", i == 0 ? "ficha" : "fotos"}, {"distribucion", r.distribution}, {"fotos", photos},
-                            {"pie", pages[i].value("pie", "")}});
+                            {"pie", pages[i].value("pie", "")},
+                           {"badges", i == 0 || !pages[i].contains("badges") ? Json::array() : pages[i]["badges"]}});
     }
     return out;
 }
@@ -494,6 +507,7 @@ Json DocumentService::set_pages(std::int64_t id, const Json& payload) {
         const Json old_pages = get(id)["casas"][0]["paginas"];
         for (std::size_t i = 0; i < pages.size() && i < old_pages.size(); ++i) {
             pages[i]["pie"] = old_pages[i].value("pie", "");
+            if (i > 0 && old_pages[i].contains("badges")) pages[i]["badges"] = old_pages[i]["badges"];
         }
     } else {
         if (!payload.contains("paginas") || !payload["paginas"].is_array() || payload["paginas"].empty()) {
@@ -505,6 +519,7 @@ Json DocumentService::set_pages(std::int64_t id, const Json& payload) {
         }
         const std::vector<std::int64_t> own = house_photo_ids(house_id);
         std::map<std::int64_t, std::size_t> seen;  // foto -> número de página donde ya está
+        std::map<std::int64_t, std::size_t> seen_badges;  // badge (id de característica) -> página donde ya está
         std::size_t number = 0;
         for (const Json& page : payload["paginas"]) {
             ++number;
@@ -544,12 +559,75 @@ Json DocumentService::set_pages(std::int64_t id, const Json& payload) {
                 pie = b == std::string::npos ? std::string() : pie.substr(b, e - b + 1);
                 if (pie.size() > 200) throw ValidationFailed({{"paginas", where + "el pie admite como máximo 200 caracteres"}});
             }
-            pages.push_back(Json{{"distribucion", dist.id}, {"fotos", ids}, {"pie", pie}});
+            // badges de la página: un badge solo puede estar en una página; la primera (la ficha) no los guarda,
+            // ahí salen los que no están asignados a ninguna otra
+            Json badge_ids = Json::array();
+            if (page.contains("badges") && !page["badges"].is_null()) {
+                if (!page["badges"].is_array()) {
+                    throw ValidationFailed({{"paginas", where + "los badges deben ser una lista de ids"}});
+                }
+                for (const Json& v : page["badges"]) {
+                    if (!v.is_number_integer()) throw ValidationFailed({{"paginas", where + "cada badge debe ser un id entero"}});
+                    const std::int64_t bid = v.get<std::int64_t>();
+                    const auto dup = seen_badges.find(bid);
+                    if (dup != seen_badges.end()) {
+                        throw ValidationFailed({{"paginas", where + "el badge " + std::to_string(bid) + " ya está en la página " +
+                                                                std::to_string(dup->second)}});
+                    }
+                    seen_badges[bid] = number;
+                    if (number > 1) badge_ids.push_back(bid);
+                }
+            }
+            pages.push_back(Json{{"distribucion", dist.id}, {"fotos", ids}, {"pie", pie}, {"badges", badge_ids}});
         }
     }
 
     Transaction tx(db_);
     store_pages(id, house_id, pages);
+    tx.commit();
+    return get(id);
+}
+
+// Modo de badges: flyer y catálogo de varias casas, todos|recortar; catálogo de una casa, todos|repartir.
+Json DocumentService::set_badges_mode(std::int64_t id, const Json& payload) {
+    const std::string type = type_of(id);
+    if (!payload.is_object()) throw ValidationFailed({{"", "Se esperaba un objeto JSON"}});
+    if (!payload.contains("modo") || !payload["modo"].is_string()) {
+        throw ValidationFailed({{"modo", "Falta el modo de badges"}});
+    }
+    const std::string mode = payload["modo"].get<std::string>();
+    const std::string other = type == "catalogo_casa" ? "repartir" : "recortar";
+    if (mode != "todos" && mode != other) {
+        throw ValidationFailed({{"modo", "Modo de badges no válido para este documento: " + mode}});
+    }
+    Transaction tx(db_);
+    Statement up = db_.prepare("UPDATE documento_casa SET badges_modo = ? WHERE documento_id = ?");
+    up.bind(1, mode).bind(2, id);
+    up.step();
+    Statement touch = db_.prepare(std::string("UPDATE documento SET actualizado = ") + kNow + " WHERE id = ?");
+    touch.bind(1, id);
+    touch.step();
+    tx.commit();
+    return get(id);
+}
+
+Json DocumentService::set_description_mode(std::int64_t id, const Json& payload) {
+    type_of(id);
+    if (!payload.is_object()) throw ValidationFailed({{"", "Se esperaba un objeto JSON"}});
+    if (!payload.contains("modo") || !payload["modo"].is_string()) {
+        throw ValidationFailed({{"modo", "Falta el modo de descripción"}});
+    }
+    const std::string mode = payload["modo"].get<std::string>();
+    if (mode != "acortar" && mode != "achicar-foto" && mode != "avisar") {
+        throw ValidationFailed({{"modo", "Modo de descripción no válido: " + mode}});
+    }
+    Transaction tx(db_);
+    Statement up = db_.prepare("UPDATE documento_casa SET descripcion_modo = ? WHERE documento_id = ?");
+    up.bind(1, mode).bind(2, id);
+    up.step();
+    Statement touch = db_.prepare(std::string("UPDATE documento SET actualizado = ") + kNow + " WHERE id = ?");
+    touch.bind(1, id);
+    touch.step();
     tx.commit();
     return get(id);
 }

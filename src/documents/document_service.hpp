@@ -74,9 +74,15 @@ public:
     // casa no pertenece al documento. Devuelve el documento completo.
     Json set_house_photos(std::int64_t id, std::int64_t house_id, const Json& payload);
 
-    // Páginas de un catálogo de una casa: {paginas: [{distribucion: id, fotos: [id]}]} o {automatica: true}.
+    // Páginas de un catálogo de una casa: {paginas: [{distribucion: id, fotos: [id], pie?, badges?: [id]}]} o
+    // {automatica: true}. Un badge (id de característica) no puede estar en dos páginas.
     // Una foto no puede estar en dos páginas. ValidationFailed si algo no es válido. Devuelve el documento completo.
     Json set_pages(std::int64_t id, const Json& payload);
+
+    // Modo de badges del documento: {modo: "todos"|"recortar"|"repartir"}. "recortar" solo en flyer y catálogo de
+    // varias casas; "repartir", solo en el catálogo de una casa. Se aplica a todas sus casas.
+    Json set_badges_mode(std::int64_t id, const Json& payload);
+    Json set_description_mode(std::int64_t id, const Json& payload);
 
     // Archivo servible de la portada subida (opt) o vacío si no existe.
     std::filesystem::path cover_file(std::int64_t id) const;

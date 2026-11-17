@@ -173,6 +173,7 @@ TEST_CASE("contexto: 14 badges con un maximo de 8 muestran 8 y un resto de 6") {
     }
     const auto h = e.houses->create(Json{{"titulo", "Casa"}, {"caracteristicas", values}})["id"].get<std::int64_t>();
     const auto id = flyer_of(e, h);
+    e.documents->set_badges_mode(id, Json{{"modo", "recortar"}});  // el tope solo vale en "recortar"
 
     const Json ig = snapshot_for(e, id, "instagram-4x5");
     CHECK(ig["casas"][0]["badges"].size() == 8);

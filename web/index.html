@@ -892,6 +892,29 @@
                 </template>
               </div>
 
+              <!-- Modo de badges: todos, recortar (flyer y catálogo) o repartir por páginas (catálogo de una casa) -->
+              <div class="card" id="badges-modo" x-show="doc && doc.casas.length">
+                <h2>Badges</h2>
+                <div class="esquemas">
+                  <template x-for="m in badgeModes()" :key="m.id">
+                    <button type="button" class="esquema-btn" :class="{ selected: badgesMode() === m.id }" :id="'badges-modo-' + m.id" :aria-pressed="badgesMode() === m.id" :title="m.ayuda" @click="setBadgesMode(m.id)" x-text="m.nombre"></button>
+                  </template>
+                </div>
+                <p class="muted" x-text="(badgeModes().find((m) => m.id === badgesMode()) || {}).ayuda"></p>
+              </div>
+
+              <!-- Modo de descripción larga: acortar, achicar la foto o avisar -->
+              <div class="card" id="descripcion-modo" x-show="doc && doc.casas.length">
+                <h2>Descripción larga</h2>
+                <div class="esquemas">
+                  <template x-for="m in descriptionModes()" :key="m.id">
+                    <button type="button" class="esquema-btn" :class="{ selected: descriptionMode() === m.id }" :id="'descripcion-modo-' + m.id" :aria-pressed="descriptionMode() === m.id" :title="m.ayuda" @click="setDescriptionMode(m.id)" x-text="m.nombre"></button>
+                  </template>
+                </div>
+                <p class="muted" x-text="(descriptionModes().find((m) => m.id === descriptionMode()) || {}).ayuda"></p>
+                <p class="warn" id="aviso-descripcion-cortada" role="alert" x-show="cutPages.length" x-text="cutMessage()"></p>
+              </div>
+
               <!-- Páginas del catálogo de una casa: cada una con su distribución y sus fotos -->
               <div class="card" id="paginas-casa" x-show="isSingleHouse() && distribuciones.length">
                 <h2>Páginas</h2>
@@ -919,6 +942,16 @@
                     </div>
                     <div class="field" x-show="i > 0"><label>Pie de página (opcional)</label>
                       <input type="text" maxlength="200" :value="pg.pie" placeholder="Texto bajo las fotos, sobre el contacto" @change="setFooter(i, $event.target.value)">
+                    </div>
+                    <div class="field" x-show="i > 0 && sharingBadges() && houseBadges.length"><label>Badges de esta página</label>
+                      <div class="esquemas">
+                        <template x-for="b in houseBadges" :key="b.caracteristica_id">
+                          <button type="button" class="esquema-btn" :class="{ selected: badgeOnPage(b.caracteristica_id, i) }" :aria-pressed="badgeOnPage(b.caracteristica_id, i)" :title="badgeElsewhere(b.caracteristica_id, i) ? 'Está en la página ' + badgeElsewhere(b.caracteristica_id, i) + '; pulsa para traerlo aquí' : (badgeOnPage(b.caracteristica_id, i) ? 'Pulsa para devolverlo a la portada' : 'En la portada; pulsa para ponerlo aquí')" @click="toggleBadge(b.caracteristica_id, i)">
+                            <span x-text="b.texto"></span>
+                            <small class="muted" x-show="!badgeOnPage(b.caracteristica_id, i)" x-text="badgeElsewhere(b.caracteristica_id, i) ? ' · p. ' + badgeElsewhere(b.caracteristica_id, i) : ' · portada'"></small>
+                          </button>
+                        </template>
+                      </div>
                     </div>
                     <p class="muted" x-show="!pg.fotos.length">Sin fotos libres: la página muestra un bloque de color.</p>
                     <div class="esquema grande" :data-d="pg.distribucion" x-show="pg.fotos.length">

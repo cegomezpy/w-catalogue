@@ -341,3 +341,41 @@ TEST_CASE("migracion 5: documentos se crea sobre una base con casas y fotos y re
     st2.step();
     CHECK(st2.column_int(0) == 0);
 }
+
+TEST_CASE("migracion 10: descripcion_modo queda en 'acortar' en los documentos existentes") {
+    TempDir tmp("wcatalog-test-mig-v10");
+    Database db(tmp.path / "c.db");
+    std::vector<Migration> upto9(app_migrations().begin(), app_migrations().begin() + 9);
+    migrate(db, upto9, tmp.path / "backups");
+    REQUIRE(db.user_version() == 9);
+    const std::string ts = "'2026-01-01T00:00:00Z'";
+    db.exec("INSERT INTO casa (titulo, creado, actualizado) VALUES ('A', " + ts + "," + ts + ")");
+    db.exec("INSERT INTO documento (tipo, creado, actualizado) VALUES ('flyer', " + ts + "," + ts + ")");
+    db.exec("INSERT INTO documento_casa (documento_id, casa_id, orden, descripcion_corta) VALUES (1, 1, 1, 'corta')");
+
+    migrate(db, app_migrations(), tmp.path / "backups");
+    CHECK(db.user_version() >= 10);
+    Statement st = db.prepare("SELECT descripcion_modo, descripcion_corta FROM documento_casa WHERE documento_id = 1");
+    REQUIRE(st.step());
+    CHECK(st.column_text(0) == "acortar");
+    CHECK(st.column_text(1) == "corta");
+}
+
+TEST_CASE("migracion 9: badges_modo queda en 'todos' y se conservan los datos de documento_casa") {
+    TempDir tmp("wcatalog-test-mig-v9");
+    Database db(tmp.path / "c.db");
+    std::vector<Migration> upto8(app_migrations().begin(), app_migrations().begin() + 8);
+    migrate(db, upto8, tmp.path / "backups");
+    REQUIRE(db.user_version() == 8);
+    const std::string ts = "'2026-01-01T00:00:00Z'";
+    db.exec("INSERT INTO casa (titulo, creado, actualizado) VALUES ('A', " + ts + "," + ts + ")");
+    db.exec("INSERT INTO documento (tipo, creado, actualizado) VALUES ('flyer', " + ts + "," + ts + ")");
+    db.exec("INSERT INTO documento_casa (documento_id, casa_id, orden, descripcion_corta) VALUES (1, 1, 1, 'corta')");
+
+    migrate(db, app_migrations(), tmp.path / "backups");
+    CHECK(db.user_version() >= 9);
+    Statement st = db.prepare("SELECT badges_modo, descripcion_corta FROM documento_casa WHERE documento_id = 1");
+    REQUIRE(st.step());
+    CHECK(st.column_text(0) == "todos");
+    CHECK(st.column_text(1) == "corta");
+}

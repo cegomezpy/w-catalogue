@@ -46,6 +46,7 @@
       previewScale: 1,
       previewPageIndex: 0, // página elegida; se conserva al refrescar y al cambiar de formato
       previewPages: { kinds: [], tops: [] },
+      cutPages: [], // páginas de la vista previa con la descripción cortada
       previewNav: null, // ver previewPage (paginas.js); null si el documento tiene una sola página
       // exportación
       exportFormats: {},
@@ -286,7 +287,10 @@
         for (const c of this.doc.casas) {
           try {
             const h = await window.api.get('/casas/' + c.casa_id, { silent: true });
-            if (this.isSingleHouse()) this.inherit = { titulo: h.titulo, descripcion: h.descripcion };
+            if (this.isSingleHouse()) {
+              this.inherit = { titulo: h.titulo, descripcion: h.descripcion };
+              this.houseBadges = h.badges || [];
+            }
             all[c.casa_id] = h.fotos;
             if (h.fotos.length) out.push({ casa_id: c.casa_id, titulo: h.titulo, fotos: h.fotos });
           } catch (e) { /* la casa pudo borrarse */ }
@@ -356,6 +360,48 @@
       pageTitle(i) { return window.paginasCasa.pageTitle(i); },
       housePhotoIds() { return this.isSingleHouse() ? (this.casaFotos[this.doc.casas[0].casa_id] || []).map((f) => f.id) : []; },
       slotPageOpen: null, // null | {page, slot}: hueco cuya tira de fotos está desplegada
+
+      // ---- modo de badges y reparto por páginas ----
+      houseBadges: [], // badges de la casa del catálogo de una casa: [{caracteristica_id, texto, ...}]
+      badgeModes() { return this.doc ? window.paginasCasa.badgeModes(this.doc.tipo) : []; },
+      badgesMode() { return this.doc ? this.doc.badges_modo : 'todos'; },
+      sharingBadges() { return this.isSingleHouse() && this.badgesMode() === 'repartir'; },
+      async setBadgesMode(modo) {
+        if (modo === this.badgesMode()) return;
+        try {
+          this.doc = await window.api.put('/documentos/' + this.id + '/badges', { modo }); // sin applyDoc
+          this.refreshPreview();
+        } catch (e) { /* notificado por api.js */ }
+      },
+      descriptionModes() { return window.paginasCasa.descriptionModes(); },
+      descriptionMode() { return this.doc ? this.doc.descripcion_modo || 'acortar' : 'acortar'; },
+      async setDescriptionMode(modo) {
+        if (modo === this.descriptionMode()) return;
+        try {
+          this.doc = await window.api.put('/documentos/' + this.id + '/descripcion', { modo }); // sin applyDoc
+          this.refreshPreview();
+        } catch (e) { /* notificado por api.js */ }
+      },
+      cutMessage() { return window.paginasCasa.cutDescriptionMessage(this.cutPages, this.previewPages.kinds.length); },
+      // páginas de la vista previa cuya descripción quedó cortada (las marca el script de encaje de la plantilla)
+      readCutPages() {
+        let cut = [];
+        try {
+          const doc = this.$refs.previewFrame.contentDocument;
+          if (doc) cut = Array.from(doc.querySelectorAll('.pagina')).map((p, i) => (p.hasAttribute('data-descripcion-cortada') ? i : -1)).filter((i) => i >= 0);
+        } catch (e) { /* sin documento todavía */ }
+        this.cutPages = cut;
+      },
+      badgeOnPage(badgeId, i) { return window.paginasCasa.badgePage(this.currentPages(), badgeId) === i; },
+      badgeElsewhere(badgeId, i) {
+        const at = window.paginasCasa.badgePage(this.currentPages(), badgeId);
+        return at !== i && at > 0 ? at + 1 : 0; // número de la otra página, o 0 si está en la portada
+      },
+      // pulsar un badge lo pone en la página; si ya estaba en ella, vuelve a la portada
+      toggleBadge(badgeId, i) {
+        const here = this.badgeOnPage(badgeId, i);
+        return this.savePages(window.paginasCasa.assignBadge(this.currentPages(), badgeId, here ? 0 : i));
+      },
       async savePages(next) {
         if (!next) return;
         try {
@@ -467,6 +513,9 @@
           tops: pages.map((p) => p.offsetTop),
         };
         this.showPreviewPage(this.previewPageIndex);
+        this.readCutPages();
+        // las fuentes que llegan tarde reencajan la página: se vuelve a mirar
+        setTimeout(() => this.readCutPages(), 800);
       },
 
       showPreviewPage(index) {
@@ -508,6 +557,7 @@
         this.exportResult = null;
         try {
           this.exportResult = await window.api.post('/documentos/' + this.id + '/exportar', { formatos });
+          if (this.cutPages.length) window.notify(this.cutMessage(), 'error'); // avisa, pero no impide exportar
         } catch (e) { /* notificado: p. ej. exportación en curso */ } finally {
           this.exporting = false;
         }

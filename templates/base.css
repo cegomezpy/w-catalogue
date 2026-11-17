@@ -78,7 +78,7 @@ a { color: inherit; }
 .casa {
   --titulo-lineas: 2;
   grid-template-columns: var(--esp) minmax(0, 1fr) var(--esp);
-  grid-template-rows: var(--alto-fotos) auto auto auto minmax(0, 1fr) auto;
+  grid-template-rows: calc(var(--alto-fotos) * var(--foto-escala, 1)) auto auto auto minmax(0, 1fr) auto;
   grid-template-areas:
     "fotos fotos fotos"
     ". cabecera ."
@@ -92,7 +92,7 @@ a { color: inherit; }
 .casa > .texto { margin-bottom: var(--hueco); }
 
 .formato-landscape-16x9 .casa {
-  grid-template-columns: var(--ancho-fotos) var(--esp) minmax(0, 1fr) var(--esp);
+  grid-template-columns: calc(var(--ancho-fotos) * var(--foto-escala, 1)) var(--esp) minmax(0, 1fr) var(--esp);
   grid-template-rows: auto auto auto minmax(0, 1fr) auto;
   grid-template-areas:
     "fotos . cabecera ."
@@ -107,13 +107,15 @@ a { color: inherit; }
 .casa-fotos {
   --titulo-lineas: 2;
   grid-template-columns: var(--esp) minmax(0, 1fr) var(--esp);
-  grid-template-rows: minmax(0, 1fr) auto auto auto;
+  grid-template-rows: minmax(0, 1fr) auto auto auto auto;
   grid-template-areas:
     "fotos fotos fotos"
     ". cabecera ."
+    ". badges ."
     ". pietexto ."
     "pie pie pie";
 }
+.casa-fotos > .badges { margin-bottom: var(--hueco); }
 /* texto libre del pie de página, sobre la banda de contacto */
 .casa-fotos > .pie-texto {
   grid-area: pietexto; margin: 0 0 var(--hueco); text-align: center;
@@ -232,7 +234,7 @@ a { color: inherit; }
 .encajado .badges { max-height: none; }
 .badge {
   display: inline-flex; align-items: center; gap: .45em; max-width: 100%;
-  font-size: var(--t-badge); font-weight: 600; line-height: 1.2;
+  font-size: calc(var(--t-badge) * var(--badge-escala, 1)); font-weight: 600; line-height: 1.2;
   padding: .4em .9em; border-radius: 999px;
   border: 2px solid transparent;
 }

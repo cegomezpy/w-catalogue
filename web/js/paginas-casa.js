@@ -1,15 +1,15 @@
 // Páginas de un catálogo de una casa: lógica pura del editor, sin red ni DOM.
-//   Una página es {distribucion: id, fotos: [id, ...]}. Las funciones no modifican lo que reciben y devuelven la
+//   Una página es {distribucion: id, fotos: [id, ...], pie, badges: [id de característica]}. Las funciones no modifican lo que reciben y devuelven la
 //   lista nueva (o null si la operación no está permitida); la lista se guarda entera con PUT /documentos/{id}/paginas.
 //   distribuciones: [{id, huecos}], las de GET /distribuciones.
 (function (root) {
   function clone(pages) {
-    return pages.map((p) => ({ distribucion: p.distribucion, fotos: p.fotos.slice(), pie: p.pie || '' }));
+    return pages.map((p) => ({ distribucion: p.distribucion, fotos: p.fotos.slice(), pie: p.pie || '', badges: (p.badges || []).slice() }));
   }
 
   // De lo que se ve (paginas_efectivas del documento) a lo que se guarda.
   function fromEffective(effective) {
-    return (effective || []).map((p) => ({ distribucion: p.distribucion, fotos: p.fotos.map((f) => f.id), pie: p.pie || '' }));
+    return (effective || []).map((p) => ({ distribucion: p.distribucion, fotos: p.fotos.map((f) => f.id), pie: p.pie || '', badges: (p.badges || []).slice() }));
   }
 
   // Fotos en uso en todo el documento, salvo el hueco `except` ({page, slot}).
@@ -31,7 +31,7 @@
   function addPage(pages, housePhotoIds) {
     const next = clone(pages);
     const free = freePhotos(pages, housePhotoIds);
-    next.push({ distribucion: 'una', fotos: free.length ? [free[0]] : [], pie: '' });
+    next.push({ distribucion: 'una', fotos: free.length ? [free[0]] : [], pie: '', badges: [] });
     return next;
   }
 
@@ -40,7 +40,7 @@
     const free = freePhotos(pages, housePhotoIds);
     if (!free.length) return null;
     const next = clone(pages);
-    free.forEach((id) => next.push({ distribucion: 'una', fotos: [id], pie: '' }));
+    free.forEach((id) => next.push({ distribucion: 'una', fotos: [id], pie: '', badges: [] }));
     return next;
   }
 
@@ -90,6 +90,45 @@
     return next;
   }
 
+  // Modos de badges que admite cada tipo de documento (el primero es el de por defecto).
+  const MODES = {
+    todos: { id: 'todos', nombre: 'Todos', ayuda: 'Se muestran todos los badges, sin "+N".' },
+    recortar: { id: 'recortar', nombre: 'Recortar', ayuda: 'Solo los que caben según el formato; el resto, como "+N".' },
+    repartir: { id: 'repartir', nombre: 'Repartir por páginas', ayuda: 'Eliges qué badges van en cada página; los demás quedan en la portada.' },
+  };
+  function badgeModes(tipo) { return [MODES.todos, tipo === 'catalogo_casa' ? MODES.repartir : MODES.recortar]; }
+
+  // Modos de descripción larga (el primero es el de por defecto).
+  const DESC_MODES = [
+    { id: 'acortar', nombre: 'Acortar', ayuda: 'Si no cabe, la descripción se corta con "…".' },
+    { id: 'achicar-foto', nombre: 'Achicar foto', ayuda: 'La foto se hace más pequeña (hasta el 35 % de la página) para que quepa la descripción.' },
+    { id: 'avisar', nombre: 'Avisar', ayuda: 'Se corta con "…" y se muestra una alerta para que edites el texto.' },
+  ];
+  function descriptionModes() { return DESC_MODES; }
+
+  // Texto de la alerta para las páginas (índices desde 0) con la descripción cortada; '' si no hay ninguna.
+  function cutDescriptionMessage(indices, total) {
+    if (!indices || !indices.length) return '';
+    const where = total > 1 ? (indices.length === 1 ? 'la página ' : 'las páginas ') + indices.map((i) => i + 1).join(', ') : 'la página';
+    return 'La descripción no cabe y se corta con "…" en ' + where + '. Acórtala o elige «Achicar foto».';
+  }
+
+  // Página (índice) donde sale un badge: la que lo tiene asignado, o 0 (la portada) si ninguna.
+  function badgePage(pages, badgeId) {
+    const i = pages.findIndex((p, k) => k > 0 && (p.badges || []).includes(badgeId));
+    return i < 0 ? 0 : i;
+  }
+
+  // Pone un badge en la página `index` (>= 1) o lo devuelve a la portada (index 0). Un badge está en una sola
+  // página: se quita de donde estuviera. Null si la página no existe.
+  function assignBadge(pages, badgeId, index) {
+    if (!Number.isInteger(index) || index < 0 || index >= pages.length) return null;
+    const next = clone(pages);
+    next.forEach((p) => { p.badges = p.badges.filter((b) => b !== badgeId); });
+    if (index > 0) next[index].badges.push(badgeId);
+    return next;
+  }
+
   // Cuerpo de POST /documentos para el catálogo de una casa; null si no se ha elegido casa.
   function newDocumentPayload(houseId) {
     const id = Number(houseId);
@@ -99,7 +138,7 @@
   // Texto de la página en el editor.
   function pageTitle(index) { return index === 0 ? 'Página 1 · ficha' : 'Página ' + (index + 1); }
 
-  const api = { addPhotoPages, setFooter, fromEffective, usedPhotos, freePhotos, addPage, newDocumentPayload, removePage, movePage, setDistribution, setSlot, pageTitle };
+  const api = { descriptionModes, cutDescriptionMessage, badgeModes, badgePage, assignBadge, addPhotoPages, setFooter, fromEffective, usedPhotos, freePhotos, addPage, newDocumentPayload, removePage, movePage, setDistribution, setSlot, pageTitle };
   root.paginasCasa = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

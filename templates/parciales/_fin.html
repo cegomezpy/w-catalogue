@@ -3,6 +3,10 @@
    aun así no cabe, gana líneas. Después, si el contenido de la página no cabe, primero acorta la descripción por
    líneas completas (hasta 2) y luego oculta badges desde el final, resumidos en "+N"; solo si aun así no cabe,
    oculta la descripción. El precio, los datos y el pie no se tocan.
+   Con el modo de descripción "achicar-foto" la foto cede antes de acortar la descripción, y toda página que acabe
+   con la descripción acortada u oculta lleva data-descripcion-cortada para que el editor avise.
+   Solo el modo de badges "recortar" (data-modo) oculta badges. Con "todos" o "repartir" se ven todos: si no cabe,
+   se acorta la descripción hasta 2 líneas, se oculta y, por último, se reducen los badges (hasta el 70 %).
    Las fuentes: la primera medida, nada más leer este script, obliga a maquetar y así las fuentes se piden antes
    de `load`, que espera a que lleguen; en `load` se encaja con las métricas reales y Edge imprime el PDF después.
    Se repite si terminan de cargar más fuentes, si cambia el tamaño y al imprimir. */
@@ -32,10 +36,47 @@
     while (cortado(h) && escala > 60) p.style.setProperty('--titulo-escala', (escala -= 5) / 100);
     while (cortado(h) && lineas < 10) p.style.setProperty('--titulo-lineas', ++lineas);
   }
+  // "Achicar foto": la zona de fotos cede (--foto-escala) hasta el 35 % de la página, en alto en vertical y en
+  // ancho en horizontal, para que quepa la descripción entera. Si no basta, sigue el recorte de siempre.
+  function achicarFoto(p, t) {
+    p.style.removeProperty('--foto-escala');
+    var z = p.querySelector(':scope > .zona-fotos');
+    if (!t || !z || p.getAttribute('data-descripcion-modo') !== 'achicar-foto') return false;
+    p.style.setProperty('--lineas', 40);
+    t.hidden = false;
+    var ancha = z.offsetWidth < p.clientWidth - 1;
+    var min = 0.35 * (ancha ? p.clientWidth / z.offsetWidth : p.clientHeight / z.offsetHeight), escala = 1;
+    while (desborda(p) && escala - 0.02 >= min) p.style.setProperty('--foto-escala', (escala -= 0.02).toFixed(2));
+    return true;
+  }
+  // La descripción queda cortada si se oculta o si el texto sobra de su caja.
+  function marcarCortada(p) {
+    var d = p.querySelector(':scope > .texto > .descripcion, :scope > .panel > .texto > .descripcion');
+    var t = texto(p);
+    if (!d || !t) { p.removeAttribute('data-descripcion-cortada'); return; }
+    if (t.hidden || d.scrollHeight > d.clientHeight + 1) p.setAttribute('data-descripcion-cortada', '1');
+    else p.removeAttribute('data-descripcion-cortada');
+  }
   function encajar(p) {
+    encajarContenido(p);
+    marcarCortada(p);
+  }
+  function encajarContenido(p) {
     encajarTitulo(p);
     var max = Number(p.getAttribute('data-lineas')) || 6, lineas = max;
+    if (achicarFoto(p, texto(p))) lineas = max = 40;
     var t = texto(p);
+    var b0 = p.querySelector(':scope > .badges');
+    p.style.removeProperty('--badge-escala');
+    if (b0 && b0.getAttribute('data-modo') !== 'recortar') {
+      p.style.setProperty('--lineas', lineas);
+      if (t) t.hidden = false;
+      while (t && lineas > 2 && desborda(p)) p.style.setProperty('--lineas', --lineas);
+      if (t && desborda(p)) t.hidden = true;
+      var escala = 100;
+      while (desborda(p) && escala > 70) p.style.setProperty('--badge-escala', (escala -= 5) / 100);
+      return;
+    }
     var badges = p.querySelectorAll(':scope > .badges > .badge:not(.mas)');
     var visibles = badges.length, i;
     p.style.setProperty('--lineas', lineas);

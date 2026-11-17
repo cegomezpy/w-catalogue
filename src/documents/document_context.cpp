@@ -161,11 +161,17 @@ DocumentSnapshot DocumentContextBuilder::snapshot(std::int64_t document_id, Rend
         Json badges = Json::array();
         for (const Json& b : house["badges"]) {
             const std::string icon_name = b["icono"].is_string() ? b["icono"].get<std::string>() : "";
-            badges.push_back(Json{{"texto", b["texto"]}, {"rol", b["rol"]}, {"icono", b["icono"]}, {"icono_svg", icon(icon_name)}});
+            badges.push_back(Json{{"caracteristica_id", b["caracteristica_id"]},
+                                  {"texto", b["texto"]},
+                                  {"rol", b["rol"]},
+                                  {"icono", b["icono"]},
+                                  {"icono_svg", icon(icon_name)}});
         }
         c["badges"] = badges;
         c["badges_total"] = badges.size();
         c["badges_restantes"] = 0;
+        c["badges_modo"] = ref["badges_modo"];
+        c["descripcion_modo"] = ref["descripcion_modo"];
         c["pie_texto"] = "";
 
         // solo las fotos de los huecos (ya resueltas por el servicio): ni se muestran ni se copian las demás
@@ -209,6 +215,24 @@ DocumentSnapshot DocumentContextBuilder::snapshot(std::int64_t document_id, Rend
             entry["tipo_pagina"] = i == 0 ? "ficha" : "fotos";
             const std::string footer = pages[i].value("pie", "");
             entry["pie_texto"] = i == 0 ? std::string() : footer;
+            // Con "repartir" cada página de fotos muestra los badges que se le asignaron y la ficha, los demás;
+            // si no, la ficha los muestra todos y las páginas de fotos ninguno. Un badge sale en una sola página.
+            Json page_badges = Json::array();
+            for (const Json& b : c["badges"]) {
+                bool assigned_here = false, assigned_elsewhere = false;
+                for (std::size_t k = 1; k < pages.size(); ++k) {
+                    if (!pages[k].contains("badges")) continue;
+                    for (const Json& id : pages[k]["badges"]) {
+                        if (id == b["caracteristica_id"]) (k == i ? assigned_here : assigned_elsewhere) = true;
+                    }
+                }
+                const bool share = ref["badges_modo"] == "repartir";
+                if (i == 0 ? !(share && (assigned_here || assigned_elsewhere)) : (share && assigned_here)) {
+                    page_badges.push_back(b);
+                }
+            }
+            entry["badges"] = page_badges;
+            entry["badges_total"] = page_badges.size();
             set_photos(entry, pages[i]);
             houses.push_back(std::move(entry));
         }
@@ -315,6 +339,11 @@ Json DocumentContextBuilder::for_format(const Json& snapshot_context, const DocF
                           {"max_badges", format.max_badges},
                           {"lineas_descripcion", format.description_lines}};
     for (Json& house : ctx["casas"]) {
+        // el tope del formato solo vale en el modo "recortar"; en los demás se ven todos los badges
+        if (house.value("badges_modo", "todos") != "recortar") {
+            house["badges_restantes"] = 0;
+            continue;
+        }
         Json& badges = house["badges"];
         const std::size_t total = badges.size();
         const std::size_t keep = static_cast<std::size_t>(std::max(0, format.max_badges));

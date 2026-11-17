@@ -47,8 +47,8 @@ public:
     // (en vista previa se permite, para poder editarlo).
     DocumentSnapshot snapshot(std::int64_t document_id, RenderMode mode) const;
 
-    // Copia de la instantánea para un formato: `formato` y los badges recortados a `max_badges`
-    // (`badges_restantes` cuenta los recortados; `badges_total`, todos).
+    // Copia de la instantánea para un formato: `formato` y, solo en las casas con `badges_modo` "recortar", los
+    // badges recortados a `max_badges` (`badges_restantes` cuenta los recortados; `badges_total`, todos).
     static Json for_format(const Json& snapshot_context, const DocFormat& format);
 
 private:
