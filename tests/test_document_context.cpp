@@ -75,6 +75,9 @@ TEST_CASE("contexto: precio con moneda, 'Consultar' o oculto") {
     CHECK(snapshot_for(e, flyer_of(e, decimals))["casas"][0]["precio_texto"] == "1,250.50 EUR");
     CHECK(snapshot_for(e, flyer_of(e, ask))["casas"][0]["precio_texto"] == "Consultar");
     CHECK(snapshot_for(e, flyer_of(e, hidden))["casas"][0]["precio_texto"].is_null());
+    // "ocultar" tambien oculta un importe ya escrito
+    const auto hidden_priced = e.houses->create(Json{{"titulo", "E"}, {"precio", 5000}, {"sin_precio", "ocultar"}})["id"].get<std::int64_t>();
+    CHECK(snapshot_for(e, flyer_of(e, hidden_priced))["casas"][0]["precio_texto"].is_null());
 }
 
 TEST_CASE("contexto: ubicacion, mapa y datos fijos") {

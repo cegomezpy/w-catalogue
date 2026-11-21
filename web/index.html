@@ -421,7 +421,7 @@
 
           <div class="card">
             <h2>Precio</h2>
-            <p class="muted">Opcional. Sin precio, los documentos mostrarán "Consultar" o lo ocultarán.</p>
+            <p class="muted">Opcional. Sin importe, los documentos mostrarán "Consultar" o nada. "Ocultar el precio" oculta siempre el precio, aunque haya importe.</p>
             <div class="grid-3-price">
               <div class="field">
                 <label for="f-precio">Importe</label>
@@ -434,10 +434,10 @@
                 <p class="field-error" x-show="err('moneda')" x-text="err('moneda')"></p>
               </div>
               <div class="field">
-                <label for="f-sin-precio">Si no hay precio</label>
+                <label for="f-sin-precio">Visibilidad del precio</label>
                 <select id="f-sin-precio" x-model="f.sin_precio">
-                  <option value="consultar">Mostrar "Consultar"</option>
-                  <option value="ocultar">Ocultar el precio</option>
+                  <option value="consultar">Mostrar importe (o "Consultar" si no hay)</option>
+                  <option value="ocultar">Ocultar el precio siempre</option>
                 </select>
               </div>
             </div>

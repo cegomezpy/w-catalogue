@@ -127,8 +127,10 @@ DocumentSnapshot DocumentContextBuilder::snapshot(std::int64_t document_id, Rend
                                                                   : Json(nullptr);
         c["estado_texto"] = house["estado"] == "disponible" ? Json(nullptr) : Json(capitalized(house["estado"].get<std::string>()));
 
-        // precio: importe con moneda, "Consultar" o nada según la opción de la casa
-        if (house["precio"].is_number()) {
+        // precio: "ocultar" nunca muestra precio (haya o no importe); si no, importe con moneda o "Consultar"
+        if (house["sin_precio"] == "ocultar") {
+            c["precio_texto"] = nullptr;
+        } else if (house["precio"].is_number()) {
             const std::string cur = house["moneda"].is_string() ? house["moneda"].get<std::string>() : currency_default;
             c["precio_texto"] = format_price(std::llround(house["precio"].get<double>() * 100.0), cur);
         } else if (house["sin_precio"] == "consultar") {
