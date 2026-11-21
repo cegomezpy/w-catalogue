@@ -37,7 +37,7 @@ TEST_CASE("descripcion: el modo por defecto es 'acortar' y solo admite los tres 
 
     CHECK(e.documents->set_description_mode(fid, mode("achicar-foto"))["descripcion_modo"] == "achicar-foto");
     CHECK(e.documents->get(fid)["casas"][0]["descripcion_modo"] == "achicar-foto");
-    CHECK(e.documents->set_description_mode(fid, mode("avisar"))["descripcion_modo"] == "avisar");
+    CHECK_THROWS_AS(e.documents->set_description_mode(fid, mode("avisar")), ValidationFailed);
     CHECK(e.documents->set_description_mode(fid, mode("acortar"))["descripcion_modo"] == "acortar");
     CHECK_THROWS_AS(e.documents->set_description_mode(fid, mode("otro")), ValidationFailed);
     CHECK_THROWS_AS(e.documents->set_description_mode(fid, Json::object()), ValidationFailed);
@@ -46,7 +46,7 @@ TEST_CASE("descripcion: el modo por defecto es 'acortar' y solo admite los tres 
 
     // vale también en el catálogo de una casa y en el de varias, para todas sus casas
     const auto sid = doc_of(e, "catalogo_casa", house);
-    CHECK(e.documents->set_description_mode(sid, mode("avisar"))["descripcion_modo"] == "avisar");
+    CHECK(e.documents->set_description_mode(sid, mode("achicar-foto"))["descripcion_modo"] == "achicar-foto");
     const auto other = make_house(e);
     const auto cid = e.catalog("Cat", {house, other})["id"].get<std::int64_t>();
     const Json doc = e.documents->set_description_mode(cid, mode("achicar-foto"));

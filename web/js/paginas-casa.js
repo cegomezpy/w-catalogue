@@ -100,9 +100,8 @@
 
   // Modos de descripción larga (el primero es el de por defecto).
   const DESC_MODES = [
-    { id: 'acortar', nombre: 'Acortar', ayuda: 'Si no cabe, la descripción se corta con "…".' },
+    { id: 'acortar', nombre: 'Acortar', ayuda: 'Si no cabe, la descripción se corta con "…" y se avisa para que edites el texto.' },
     { id: 'achicar-foto', nombre: 'Achicar foto', ayuda: 'La foto se hace más pequeña (hasta el 35 % de la página) para que quepa la descripción.' },
-    { id: 'avisar', nombre: 'Avisar', ayuda: 'Se corta con "…" y se muestra una alerta para que edites el texto.' },
   ];
   function descriptionModes() { return DESC_MODES; }
 

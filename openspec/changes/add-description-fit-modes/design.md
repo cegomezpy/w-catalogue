@@ -5,7 +5,7 @@ El ajuste de página vive en `templates/parciales/_fin.html` y se ejecuta en el 
 ## Goals / Non-Goals
 
 **Goals:**
-- Tres modos de descripción larga: Acortar, Achicar foto, Avisar.
+- Dos modos de descripción larga: Acortar y Achicar foto, con alerta en el editor cuando se corta.
 - Vista previa y PDF idénticos.
 - Alerta en el editor cuando se corta texto.
 
@@ -18,7 +18,7 @@ El ajuste de página vive en `templates/parciales/_fin.html` y se ejecuta en el 
 
 1. **Un modo por documento, guardado en `documento_casa`** (migración con valor por defecto `acortar`), expuesto en el contexto como `descripcion_modo` y en la página como `data-descripcion-modo`. Alternativa descartada: ajuste global, porque el usuario quiere decidir por documento.
 2. **Achicar foto con alto mínimo, no con escala de imagen.** La zona de fotos ya es `1fr`; basta con quitar el tope `--lineas` y dejar crecer la descripción, con `min-height` en la zona (35 % del alto de página, variable `--foto-min`). El script sube `--lineas` hasta ver el texto completo y comprueba `desborda`; si la zona llega a su mínimo y sigue desbordando, vuelve al bucle actual de acortar. Mantiene una sola lógica de medida.
-3. **"Avisar" es acortar + señal.** No hay una tercera maquetación: el script marca `data-descripcion-cortada="1"` en la página cuando la descripción queda con menos líneas que su texto completo, en cualquier modo. Así la alerta también sirve tras agotar "Achicar foto".
+3. **La alerta es independiente del modo.** No hay un modo "Avisar" (sería idéntico a Acortar): el script marca `data-descripcion-cortada="1"` en la página cuando la descripción queda con menos líneas que su texto completo, en cualquier modo. Así la alerta también sirve tras agotar "Achicar foto".
 4. **La alerta se lee del iframe.** Tras `onPreviewLoad` y cada reencaje, `documentos.js` consulta `[data-descripcion-cortada]` del iframe (mismo origen) y pinta un aviso con las páginas afectadas. Alternativa descartada: calcular en C++ por caracteres, porque no conoce las fuentes ni el ancho real.
 5. **Orden con badges.** La descripción se resuelve antes que los badges, como ahora; en "Achicar foto" se respeta el mínimo de foto antes de ocultar la descripción o recortar badges.
 6. **Dependencia.** Se escribe sobre el texto de `add-badge-placement`; debe archivarse después de ella.

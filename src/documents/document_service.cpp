@@ -618,7 +618,7 @@ Json DocumentService::set_description_mode(std::int64_t id, const Json& payload)
         throw ValidationFailed({{"modo", "Falta el modo de descripción"}});
     }
     const std::string mode = payload["modo"].get<std::string>();
-    if (mode != "acortar" && mode != "achicar-foto" && mode != "avisar") {
+    if (mode != "acortar" && mode != "achicar-foto") {
         throw ValidationFailed({{"modo", "Modo de descripción no válido: " + mode}});
     }
     Transaction tx(db_);

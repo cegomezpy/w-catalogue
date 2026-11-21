@@ -121,7 +121,7 @@ const std::vector<Migration>& app_migrations() {
          "CREATE INDEX idx_documento_casa_casa ON documento_casa (casa_id);"},
         // modo de badges del documento (todos | recortar | repartir); los documentos existentes quedan en 'todos'
         {9, "ALTER TABLE documento_casa ADD COLUMN badges_modo TEXT NOT NULL DEFAULT 'todos';"},
-        // modo de descripción larga (acortar | achicar-foto | avisar); los documentos existentes quedan en 'acortar'
+        // modo de descripción larga (acortar | achicar-foto); los documentos existentes quedan en 'acortar'
         {10, "ALTER TABLE documento_casa ADD COLUMN descripcion_modo TEXT NOT NULL DEFAULT 'acortar';"},
     };
     return migrations;

@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Modo de descripción larga
-El editor SHALL permitir elegir, por documento con casas, qué hacer cuando la descripción no cabe: "Acortar" (por defecto), "Achicar foto" o "Avisar". Los documentos existentes SHALL usar "Acortar". La elección SHALL guardarse con el documento y aplicarse a la vista previa y a la exportación. La portada del catálogo SHALL quedar fuera de este modo.
+El editor SHALL permitir elegir, por documento con casas, qué hacer cuando la descripción no cabe: "Acortar" (por defecto) o "Achicar foto". Los documentos existentes SHALL usar "Acortar". La elección SHALL guardarse con el documento y aplicarse a la vista previa y a la exportación. La portada del catálogo SHALL quedar fuera de este modo.
 
 #### Scenario: Elegir Achicar foto
 - **WHEN** el usuario elige "Achicar foto" en un flyer con descripción larga
@@ -15,7 +15,7 @@ El editor SHALL permitir elegir, por documento con casas, qué hacer cuando la d
 Si en la vista previa alguna página termina con la descripción acortada con "…", en cualquier modo, el editor SHALL mostrar una alerta visible que indique en qué página ocurre y sugiera editar el texto o cambiar a "Achicar foto". La alerta SHALL desaparecer cuando la descripción quepa. Al exportar con una alerta activa, el editor SHALL repetir el aviso sin impedir la exportación.
 
 #### Scenario: Descripción que no cabe
-- **WHEN** el modo es "Avisar" y la descripción no cabe en la vista previa
+- **WHEN** el modo es "Acortar" y la descripción no cabe en la vista previa
 - **THEN** la descripción se corta con "…" y el editor muestra la alerta con la página afectada
 
 #### Scenario: Se edita el texto

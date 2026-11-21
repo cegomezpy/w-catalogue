@@ -4,7 +4,7 @@
 Un flyer SHALL ocupar exactamente una página en cada formato. Un catálogo de varias casas SHALL tener una página de portada (título, descripción, portada y contacto) seguida de una página por casa. Un catálogo de una casa SHALL tener la portada opcional seguida de las páginas definidas por el usuario, cada una en una página de salida, numeradas "X de N" contando solo las páginas de la casa. Ningún contenido SHALL desbordarse a otra página.
 
 El título, el precio, la franja de datos clave y la banda de contacto SHALL verse siempre completos. Si el contenido de una página no cabe, el sistema SHALL liberar espacio según el modo de descripción larga del documento:
-- "Acortar" y "Avisar": acortar la descripción por líneas completas, terminando en "…".
+- "Acortar": acortar la descripción por líneas completas, terminando en "…".
 - "Achicar foto": reducir la zona de fotos (su alto en páginas verticales y su ancho en las apaisadas), hasta un mínimo del 35 % de la página, para mostrar la descripción completa; si aun así no cabe, acortarla por líneas completas terminando en "…".
 
 Después, con el modo de badges "Recortar", SHALL reducir los badges visibles, resumiendo los sobrantes como "+N"; con "Todos" o "Repartir", ocultar la descripción y, si aun así no cabe, reducir el tamaño de los badges (hasta el 70 %) sin ocultar ninguno.

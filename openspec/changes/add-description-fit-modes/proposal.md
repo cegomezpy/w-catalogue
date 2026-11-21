@@ -4,10 +4,9 @@ Cuando la descripción de una casa no cabe en la página, el ajuste la corta por
 
 ## What Changes
 
-- Cada documento con casas tiene un **modo de descripción larga** que el usuario elige:
-  - **Acortar** (por defecto): el comportamiento actual, cortar con "…".
+- Cada documento con casas tiene un **modo de descripción larga** que el usuario elige (en ambos, el editor avisa cuando algo se corta):
+  - **Acortar** (por defecto): el comportamiento actual, cortar con "…" y mostrar la alerta.
   - **Achicar foto**: la descripción se muestra completa y la zona de fotos cede alto, hasta un mínimo. Si aun así no cabe, se acorta con "…" y se avisa.
-  - **Avisar**: se mantiene el corte con "…", pero el editor muestra una alerta visible mientras la descripción no quepa.
 - El aviso aparece en la vista previa y al exportar si alguna página corta su descripción, en cualquier modo.
 - Los documentos existentes pasan a "Acortar", sin cambio visible.
 - La portada del catálogo queda fuera: su descripción tiene su propio panel.

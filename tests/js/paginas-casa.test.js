@@ -123,7 +123,7 @@ assert.deepStrictEqual(pc.fromEffective([{ distribucion: 'una', fotos: [], pie: 
 console.log('paginas-casa.test.js: badges correctos');
 
 // ---- modo de descripción larga y alerta ----
-assert.deepStrictEqual(pc.descriptionModes().map((m) => m.id), ['acortar', 'achicar-foto', 'avisar']);
+assert.deepStrictEqual(pc.descriptionModes().map((m) => m.id), ['acortar', 'achicar-foto']);
 assert.strictEqual(pc.cutDescriptionMessage([], 1), '');
 assert.ok(pc.cutDescriptionMessage([0], 1).includes('la página'));
 assert.ok(pc.cutDescriptionMessage([0], 3).includes('la página 1'));

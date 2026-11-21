@@ -1,6 +1,6 @@
 ## 1. Base de datos y servicio
 
-- [x] 1.1 Migración: columna `descripcion_modo` (`acortar` | `achicar-foto` | `avisar`, por defecto `acortar`) en `documento_casa`, con prueba en `tests/test_database.cpp`
+- [x] 1.1 Migración: columna `descripcion_modo` (`acortar` | `achicar-foto`, por defecto `acortar`) en `documento_casa`, con prueba en `tests/test_database.cpp`
 - [x] 1.2 `DocumentService`: leer, validar y guardar el modo; exponerlo en la API de documentos y rechazar valores inválidos, con pruebas
 
 ## 2. Contexto y plantillas
