@@ -36,16 +36,16 @@
     while (cortado(h) && escala > 60) p.style.setProperty('--titulo-escala', (escala -= 5) / 100);
     while (cortado(h) && lineas < 10) p.style.setProperty('--titulo-lineas', ++lineas);
   }
-  // "Achicar foto": la zona de fotos cede (--foto-escala) hasta el 35 % de la página, en alto en vertical y en
+  // "Achicar foto": la zona de fotos cede (--foto-escala) hasta el 5 % de la página, en alto en vertical y en
   // ancho en horizontal, para que quepa la descripción entera. Si no basta, sigue el recorte de siempre.
   function achicarFoto(p, t) {
     p.style.removeProperty('--foto-escala');
     var z = p.querySelector(':scope > .zona-fotos');
     if (!t || !z || p.getAttribute('data-descripcion-modo') !== 'achicar-foto') return false;
-    p.style.setProperty('--lineas', 40);
+    p.style.setProperty('--lineas', 1000);
     t.hidden = false;
     var ancha = z.offsetWidth < p.clientWidth - 1;
-    var min = 0.35 * (ancha ? p.clientWidth / z.offsetWidth : p.clientHeight / z.offsetHeight), escala = 1;
+    var min = 0.05 * (ancha ? p.clientWidth / z.offsetWidth : p.clientHeight / z.offsetHeight), escala = 1;
     while (desborda(p) && escala - 0.02 >= min) p.style.setProperty('--foto-escala', (escala -= 0.02).toFixed(2));
     return true;
   }
@@ -64,7 +64,7 @@
   function encajarContenido(p) {
     encajarTitulo(p);
     var max = Number(p.getAttribute('data-lineas')) || 6, lineas = max;
-    if (achicarFoto(p, texto(p))) lineas = max = 40;
+    if (achicarFoto(p, texto(p))) lineas = max = 1000;
     var t = texto(p);
     var b0 = p.querySelector(':scope > .badges');
     p.style.removeProperty('--badge-escala');

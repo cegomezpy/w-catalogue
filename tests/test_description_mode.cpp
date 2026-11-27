@@ -65,6 +65,9 @@ TEST_CASE("descripcion: el modo llega a la pagina de la casa y no a la portada")
     // el script de encaje marca las paginas con la descripcion cortada
     CHECK(has(html, "data-descripcion-cortada"));
     CHECK(has(html, "--foto-escala"));
+    // sin tope de lineas ni minimo alto de foto: la descripcion se ve entera, por larga que sea
+    CHECK(has(html, "'--lineas', 1000"));
+    CHECK_FALSE(has(html, "0.35 *"));
 
     const auto cid = e.catalog("Cat", {house})["id"].get<std::int64_t>();
     const std::string cat = render_html(e, cid);
