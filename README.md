@@ -1,4 +1,4 @@
-# WCatalog
+# WCatalogue
 
 Aplicación local para Windows 11 que genera flyers y catálogos de casas. Es un único
 ejecutable (`WCatalog.exe`) que lanza un servidor local y abre la interfaz en una ventana
